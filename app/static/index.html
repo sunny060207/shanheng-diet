@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f766e'/%3E%3Ccircle cx='32' cy='32' r='15' fill='none' stroke='white' stroke-width='4'/%3E%3Cpath d='M24 32h16M24 40h10' stroke='white' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <meta name="color-scheme" content="light dark">
+  <title>膳衡 · 老年慢病膳食安排</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <svg class="svg-sprite" aria-hidden="true">
+    <symbol id="icon-save" viewBox="0 0 24 24"><path d="M15.2 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.8L15.2 3Z"/><path d="M17 21v-8H7v8M7 3v5h8"/></symbol>
+    <symbol id="icon-printer" viewBox="0 0 24 24"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/></symbol>
+    <symbol id="icon-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 15H6L5 6M10 11v6M14 11v6"/></symbol>
+    <symbol id="icon-spark" viewBox="0 0 24 24"><path d="m12 3 1.4 4.1L17.5 8.5l-4.1 1.4L12 14l-1.4-4.1-4.1-1.4 4.1-1.4L12 3ZM19 14l.8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8L19 14ZM5 13l1 2.8 2.8 1L6 17.8 5 21l-1-3.2-2.8-1L4 15.8 5 13Z"/></symbol>
+    <symbol id="icon-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="icon-clipboard" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h4"/></symbol>
+    <symbol id="icon-alert" viewBox="0 0 24 24"><path d="M10.3 3.6 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></symbol>
+    <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="icon-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></symbol>
+    <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="icon-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2V5Z"/><path d="M4 19a2 2 0 0 1 2-2h12"/></symbol>
+    <symbol id="icon-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+    <symbol id="icon-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></symbol>
+    <symbol id="icon-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.8 2.8 0 0 1 5.4 1c0 1.8-2.7 2.3-2.7 4M12 17h.01"/></symbol>
+    <symbol id="icon-moon" viewBox="0 0 24 24"><path d="M20 15A8.5 8.5 0 0 1 9 4a8.5 8.5 0 1 0 11 11Z"/></symbol>
+    <symbol id="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="icon-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="icon-logout" viewBox="0 0 24 24"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M15 16l4-4-4-4M19 12H9"/></symbol>
+    <symbol id="icon-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="icon-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="icon-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="icon-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.2A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.4 4.4M6.2 7.4A16.7 16.7 0 0 0 2 12s3.6 7 10 7c1.4 0 2.8-.3 4-.8"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+    <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  </svg>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="主导航">
+      <a class="side-brand" href="#/work">
+        <span class="brand-mark" aria-hidden="true">膳</span>
+        <span><b>膳衡</b><small>老年慢病膳食安排</small></span>
+      </a>
+      <nav class="side-nav">
+        <p class="nav-group">工作台</p>
+        <a class="nav-item" data-view="work" href="#/work"><svg class="icon"><use href="#icon-home"></use></svg><span>生成方案</span></a>
+        <a class="nav-item" data-view="history" href="#/history"><svg class="icon"><use href="#icon-clock"></use></svg><span>历史方案</span></a>
+        <a class="nav-item" data-view="library" href="#/library"><svg class="icon"><use href="#icon-book"></use></svg><span>食材与菜品</span></a>
+        <a class="nav-item" data-view="audit" href="#/audit"><svg class="icon"><use href="#icon-list"></use></svg><span>使用记录</span></a>
+        <p class="nav-group">系统</p>
+        <a class="nav-item" data-view="account" href="#/account"><svg class="icon"><use href="#icon-settings"></use></svg><span>账号设置</span></a>
+        <a class="nav-item" data-view="help" href="#/help"><svg class="icon"><use href="#icon-help"></use></svg><span>帮助与关于</span></a>
+      </nav>
+      <div class="side-foot">
+        <span class="local-badge"><svg class="icon"><use href="#icon-shield"></use></svg>仅本机 · 不上传</span>
+        <span class="ver">v3.1</span>
+      </div>
+    </aside>
+    <div class="side-backdrop" id="sideBackdrop" hidden></div>
+
+    <div class="app-body">
+      <header class="appbar">
+        <button class="icon-btn appbar-menu" id="menuBtn" type="button" aria-label="打开导航">
+          <svg class="icon"><use href="#icon-menu"></use></svg>
+        </button>
+        <div class="appbar-title">
+          <span class="eyebrow" id="pageEyebrow">工作台</span>
+          <h1 id="pageTitle">生成方案</h1>
+        </div>
+        <div class="appbar-actions">
+          <button class="icon-btn" id="themeToggle" type="button" aria-label="切换深浅色" title="切换深浅色">
+            <svg class="icon t-sun"><use href="#icon-sun"></use></svg>
+            <svg class="icon t-moon"><use href="#icon-moon"></use></svg>
+          </button>
+          <div class="user-menu" id="userMenu">
+            <button class="user-chip" id="userBtn" type="button" aria-haspopup="true" aria-expanded="false">
+              <span class="avatar" id="userAvatar">·</span>
+              <span class="user-name" id="userName">…</span>
+              <svg class="icon chev"><use href="#icon-chevron"></use></svg>
+            </button>
+            <div class="user-dropdown" id="userDropdown" hidden>
+              <a href="#/account"><svg class="icon"><use href="#icon-settings"></use></svg>账号设置</a>
+              <button id="logoutBtn" type="button"><svg class="icon"><use href="#icon-logout"></use></svg>退出登录</button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- ============ 生成方案 ============ -->
+        <section class="view" id="view-work">
+          <div class="stat-row" aria-label="概览">
+            <div class="stat-card"><span class="stat-label">已保存方案</span><b id="statPlans">—</b></div>
+            <div class="stat-card"><span class="stat-label">近 7 天生成</span><b id="statWeek">—</b></div>
+            <div class="stat-card"><span class="stat-label">最近生成</span><b id="statLastGen" class="stat-time">—</b></div>
+            <div class="stat-card"><span class="stat-label">最近保存</span><b id="statLastPlan" class="stat-time">—</b></div>
+          </div>
+
+          <div class="workbench">
+            <aside class="control-panel" aria-label="患者档案">
+              <form id="profileForm">
+                <div class="panel-heading">
+                  <div>
+                    <span class="eyebrow">患者档案</span>
+                    <h1>建立今日配餐</h1>
+                  </div>
+                  <span class="step-mark">01</span>
+                </div>
+
+                <section class="form-section paste-section">
+                  <label for="caseText">一句话粘贴（可替代下面所有勾选）</label>
+                  <textarea id="caseText" name="caseText" rows="3" placeholder="例：76 岁男；高血压 + 2 型糖尿病 + 慢性肾病 + 骨质疏松；eGFR 42、血钾 5.2；伴发热、咽痛；软食；忌口：海鲜"></textarea>
+                  <p class="hint">填这里后直接点「生成一日三餐」即可，系统自动解析年龄、性别、疾病、检验值、症状、质地与医嘱；没写的项目按默认值估算并在结果里标出。</p>
+                </section>
+
+                <section class="form-section">
+                  <label for="name">方案姓名</label>
+                  <input id="name" name="name" type="text" maxlength="30" value="王阿姨" autocomplete="off">
+
+                  <div class="form-grid">
+                    <div>
+                      <label for="age">年龄</label>
+                      <input id="age" name="age" type="number" min="40" max="110" step="1" value="76" required>
+                    </div>
+                    <div>
+                      <label for="sex">性别</label>
+                      <select id="sex" name="sex">
+                        <option value="male">男</option>
+                        <option value="female">女</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label for="height">身高 <span class="unit">cm</span></label>
+                      <input id="height" name="height" type="number" min="120" max="210" step="0.1" value="168" required>
+                    </div>
+                    <div>
+                      <label for="weight">体重 <span class="unit">kg</span></label>
+                      <input id="weight" name="weight" type="number" min="25" max="200" step="0.1" value="58" required>
+                    </div>
+                  </div>
+
+                  <label for="activity">日常活动量</label>
+                  <select id="activity" name="activity">
+                    <option value="1.2">卧床或极少活动</option>
+                    <option value="1.3" selected>轻体力，散步或家务</option>
+                    <option value="1.5">中等体力活动</option>
+                  </select>
+                </section>
+
+                <section class="form-section">
+                  <div class="section-label">
+                    <h2>慢性病</h2>
+                    <span>可任选组合</span>
+                  </div>
+                  <div class="chips" id="diseaseBox">
+                    <label class="chip"><input type="checkbox" value="hypertension"><span>高血压</span></label>
+                    <label class="chip"><input type="checkbox" value="diabetes"><span>2型糖尿病</span></label>
+                    <label class="chip"><input type="checkbox" value="dyslipidemia"><span>高脂血症</span></label>
+                    <label class="chip"><input type="checkbox" value="ckd"><span>慢性肾病</span></label>
+                    <label class="chip"><input type="checkbox" value="gout"><span>高尿酸 / 痛风</span></label>
+                    <label class="chip"><input type="checkbox" value="osteoporosis"><span>骨质疏松</span></label>
+                    <label class="chip"><input type="checkbox" value="constipation"><span>便秘</span></label>
+                    <label class="chip"><input type="checkbox" value="chd"><span>冠心病 / 心衰</span></label>
+                    <label class="chip"><input type="checkbox" value="dysphagia"><span>吞咽 / 咀嚼困难</span></label>
+                    <label class="chip"><input type="checkbox" value="anemia"><span>贫血</span></label>
+                    <label class="chip"><input type="checkbox" value="sarcopenia"><span>肌少症</span></label>
+                    <label class="chip"><input type="checkbox" value="stroke"><span>脑卒中后</span></label>
+                  </div>
+                </section>
+
+                <section class="form-section">
+                  <div class="section-label">
+                    <h2>当前症状或急性问题</h2>
+                    <span>可与慢性病同时选择</span>
+                  </div>
+                  <div class="chips" id="conditionBox">
+                    <label class="chip"><input type="checkbox" value="fever"><span>发热</span></label>
+                    <label class="chip"><input type="checkbox" value="cold"><span>感冒 / 上感</span></label>
+                    <label class="chip"><input type="checkbox" value="cough"><span>咳嗽</span></label>
+                    <label class="chip"><input type="checkbox" value="sore_throat"><span>咽痛</span></label>
+                    <label class="chip"><input type="checkbox" value="loss_appetite"><span>食欲差</span></label>
+                    <label class="chip"><input type="checkbox" value="nausea"><span>恶心</span></label>
+                    <label class="chip"><input type="checkbox" value="vomiting"><span>呕吐</span></label>
+                    <label class="chip"><input type="checkbox" value="diarrhea"><span>腹泻</span></label>
+                    <label class="chip"><input type="checkbox" value="edema"><span>水肿</span></label>
+                    <label class="chip"><input type="checkbox" value="postop"><span>术后恢复期</span></label>
+                    <label class="chip"><input type="checkbox" value="dental_pain"><span>牙痛 / 口腔不适</span></label>
+                    <label class="chip"><input type="checkbox" value="dyspepsia"><span>胃胀 / 消化不良</span></label>
+                  </div>
+                </section>
+
+                <section class="form-section">
+                  <div class="section-label">
+                    <h2>体征与检验指标</h2>
+                    <span>可留空</span>
+                  </div>
+                  <div class="form-grid">
+                    <div>
+                      <label for="temperature">体温 <span class="unit">℃</span></label>
+                      <input id="temperature" name="temperature" type="number" min="34" max="43" step="0.1" inputmode="decimal" placeholder="如 38.2">
+                    </div>
+                    <div>
+                      <label for="egfr">eGFR</label>
+                      <input id="egfr" name="egfr" type="number" min="1" max="200" step="0.1" inputmode="decimal" placeholder="如 42">
+                    </div>
+                    <div>
+                      <label for="lk">血钾 <span class="unit">mmol/L</span></label>
+                      <input id="lk" name="lk" type="number" min="1.5" max="8" step="0.1" inputmode="decimal" placeholder="如 5.2">
+                    </div>
+                    <div>
+                      <label for="lp">血磷 <span class="unit">mmol/L</span></label>
+                      <input id="lp" name="lp" type="number" min="0.2" max="4" step="0.01" inputmode="decimal" placeholder="如 1.5">
+                    </div>
+                    <div>
+                      <label for="stage">CKD 分期</label>
+                      <select id="stage" name="stage">
+                        <option value="0">未评估</option>
+                        <option value="1">1期</option>
+                        <option value="2">2期</option>
+                        <option value="3">3期</option>
+                        <option value="4">4期</option>
+                        <option value="5">5期</option>
+                      </select>
+                    </div>
+                  </div>
+                </section>
+
+                <section class="form-section">
+                  <div class="section-label">
+                    <h2>医生医嘱 / 处方</h2>
+                    <span>原样粘贴</span>
+                  </div>
+                  <textarea id="orders" name="orders" maxlength="2000" rows="5" placeholder="例如：低盐低脂糖尿病饮食；二甲双胍0.5g bid 随餐；缬沙坦80mg qd 晨起"></textarea>
+                  <label for="allergies">忌口或过敏食材</label>
+                  <input id="allergies" name="allergies" type="text" maxlength="420" placeholder="用逗号分隔，如：虾、牛奶">
+                </section>
+
+                <div class="form-actions">
+                  <button id="demoBtn" class="btn btn-tertiary" type="button">
+                    <svg class="icon"><use href="#icon-spark"></use></svg>
+                    填入示例
+                  </button>
+                  <button id="generateBtn" class="btn btn-primary" type="submit">
+                    <svg class="icon"><use href="#icon-spark"></use></svg>
+                    生成一日三餐
+                  </button>
+                </div>
+              </form>
+            </aside>
+
+            <main class="workspace" aria-live="polite">
+              <section id="emptyState" class="empty-state">
+                <div class="empty-icon">
+                  <svg class="icon"><use href="#icon-clipboard"></use></svg>
+                </div>
+                <h2>等待建立配餐方案</h2>
+                <p>填写左侧档案后生成一日三餐。计算结果会同时给出营养核算、服药时间轴和采购清单。</p>
+              </section>
+
+              <section id="loadingState" class="empty-state" hidden>
+                <span class="loading-ring" aria-hidden="true"></span>
+                <h2>正在搜索可行配餐</h2>
+                <p>整数规划正在同时满足能量、蛋白、钠、钾、磷和医嘱约束，通常需要 3 到 6 秒。</p>
+              </section>
+
+              <section id="errorState" class="empty-state error-state" hidden>
+                <div class="empty-icon">
+                  <svg class="icon"><use href="#icon-alert"></use></svg>
+                </div>
+                <h2>未能生成方案</h2>
+                <p id="errorMessage"></p>
+              </section>
+
+              <article id="report" class="report" hidden>
+                <div class="report-toolbar">
+                  <div>
+                    <span class="eyebrow">个体化配餐报告</span>
+                    <h1 id="reportName">未命名</h1>
+                    <p id="reportMeta"></p>
+                  </div>
+                  <div class="report-actions">
+                    <button id="reportSaveBtn" class="btn btn-secondary" type="button">
+                      <svg class="icon"><use href="#icon-save"></use></svg>
+                      保存
+                    </button>
+                    <button id="reportPrintBtn" class="btn btn-secondary" type="button">
+                      <svg class="icon"><use href="#icon-printer"></use></svg>
+                      打印
+                    </button>
+                  </div>
+                </div>
+                <div id="reportContent"></div>
+              </article>
+            </main>
+          </div>
+        </section>
+
+        <!-- ============ 历史方案 ============ -->
+        <section class="view" id="view-history" hidden>
+          <div class="view-head">
+            <div>
+              <h2>历史方案</h2>
+              <p>保存在本机的配餐方案，共 <b id="historyCount">0</b> 条。点卡片可重新载入查看。</p>
+            </div>
+            <div class="search-box">
+              <svg class="icon"><use href="#icon-search"></use></svg>
+              <input id="historySearch" type="search" placeholder="按姓名搜索…" autocomplete="off">
+            </div>
+          </div>
+          <div id="historyList" class="plan-grid"></div>
+        </section>
+
+        <!-- ============ 食材与菜品 ============ -->
+        <section class="view" id="view-library" hidden>
+          <div class="view-head">
+            <div>
+              <h2>食材与菜品库</h2>
+              <p>程序内置的食材营养表与菜品配方，供核对与讲解使用（教学参考值）。</p>
+            </div>
+            <div class="search-box">
+              <svg class="icon"><use href="#icon-search"></use></svg>
+              <input id="librarySearch" type="search" placeholder="搜索名称 / 配料…" autocomplete="off">
+            </div>
+          </div>
+          <div class="lib-toolbar">
+            <div class="seg" id="libraryTabs">
+              <button type="button" data-tab="dishes" class="active">菜品 <span id="dishCount">—</span></button>
+              <button type="button" data-tab="foods">食材 <span id="foodCount">—</span></button>
+            </div>
+            <div class="chip-row" id="libraryFilters"></div>
+          </div>
+          <div class="card-panel lib-panel" id="libraryBody">
+            <p class="history-empty">加载中…</p>
+          </div>
+          <p class="lib-note">能量 kcal · 蛋白/脂肪/碳水/纤维 g · 钠/钾/磷/钙 mg · 嘌呤 mg · GI 为血糖生成指数。数值为教学参考值，正式使用需替换为授权数据。</p>
+        </section>
+
+        <!-- ============ 使用记录 ============ -->
+        <section class="view" id="view-audit" hidden>
+          <div class="view-head">
+            <div>
+              <h2>使用记录</h2>
+              <p>本机上的操作留痕（登录、生成、保存、删除、改密等），共 <b id="auditCount">—</b> 条，最多显示最近 200 条。</p>
+            </div>
+          </div>
+          <div class="chip-row" id="auditFilters">
+            <button type="button" class="chip-btn active" data-filter="all">全部</button>
+            <button type="button" class="chip-btn" data-filter="auth">登录</button>
+            <button type="button" class="chip-btn" data-filter="plan">方案</button>
+            <button type="button" class="chip-btn" data-filter="account">账号</button>
+            <button type="button" class="chip-btn" data-filter="fail">失败</button>
+          </div>
+          <div class="card-panel" id="auditBody">
+            <p class="history-empty">加载中…</p>
+          </div>
+        </section>
+
+        <!-- ============ 账号设置 ============ -->
+        <section class="view" id="view-account" hidden>
+          <div class="view-head">
+            <div>
+              <h2>账号设置</h2>
+              <p>账号与密码只保存在这台电脑上，密码用 PBKDF2 加盐摘要存储，不保存明文。</p>
+            </div>
+          </div>
+          <div class="account-grid">
+            <div class="card-panel account-card">
+              <h3>当前账号</h3>
+              <div class="account-id">
+                <span class="avatar lg" id="accountAvatar">·</span>
+                <div><strong id="accountName">…</strong><span id="accountSince">…</span></div>
+              </div>
+              <dl class="meta-list">
+                <dt>已保存方案</dt><dd id="accountPlans">—</dd>
+                <dt>操作记录</dt><dd id="accountEvents">—</dd>
+                <dt>数据位置</dt><dd class="mono">%LOCALAPPDATA%\ElderDietPlanner\</dd>
+              </dl>
+              <button id="logoutBtn2" class="btn btn-secondary" type="button">
+                <svg class="icon"><use href="#icon-logout"></use></svg>退出登录
+              </button>
+            </div>
+            <div class="card-panel">
+              <h3>修改账号名</h3>
+              <form id="renameForm" autocomplete="off">
+                <label for="renameName">新账号名</label>
+                <input id="renameName" type="text" maxlength="20" placeholder="2–20 位中文、字母、数字或下划线">
+                <label for="renamePwd">当前密码（确认身份）</label>
+                <input id="renamePwd" type="password" maxlength="128" placeholder="输入当前登录密码">
+                <p class="form-msg" id="renameMsg"></p>
+                <button class="btn btn-primary" type="submit">保存账号名</button>
+              </form>
+            </div>
+            <div class="card-panel">
+              <h3>修改登录密码</h3>
+              <form id="passwordForm" autocomplete="off">
+                <label for="oldPwd">当前密码</label>
+                <input id="oldPwd" type="password" maxlength="128">
+                <label for="newPwd">新密码（至少 6 位）</label>
+                <input id="newPwd" type="password" maxlength="128">
+                <label for="newPwd2">再输入一次新密码</label>
+                <input id="newPwd2" type="password" maxlength="128">
+                <p class="form-msg" id="passwordMsg"></p>
+                <button class="btn btn-primary" type="submit">更新密码</button>
+              </form>
+              <p class="hint">更新后其他已登录的窗口会失效，当前窗口保持登录。</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============ 帮助与关于 ============ -->
+        <section class="view" id="view-help" hidden>
+          <div class="view-head">
+            <div>
+              <h2>帮助与关于</h2>
+              <p>三步上手、识别范围、常见问题与版本说明。</p>
+            </div>
+          </div>
+          <div class="steps">
+            <div class="step-card"><span class="step-no">01</span><h3>填档案 / 粘贴病例</h3><p>左侧勾选慢性病与症状、填检验值和医嘱；或者把病例整段粘进「一句话粘贴」框，直接生成。</p></div>
+            <div class="step-card"><span class="step-no">02</span><h3>生成一日三餐</h3><p>整数规划在 3–6 秒内排出五个餐次，逐项核算能量、蛋白、钠、钾、磷、钙、嘌呤、膳食纤维。</p></div>
+            <div class="step-card"><span class="step-no">03</span><h3>保存 / 打印报告</h3><p>保存后在「历史方案」随时回看；报告可打印或另存为 PDF，采购清单直接照着买。</p></div>
+          </div>
+
+          <div class="help-grid">
+            <section class="card-panel">
+              <h3>一句话粘贴示例</h3>
+              <pre class="code-block">76 岁男；高血压 + 2 型糖尿病 + 慢性肾病 + 骨质疏松；eGFR 42、血钾 5.2；伴发热、咽痛；软食；忌口：海鲜</pre>
+              <p class="hint">可识别的要素：年龄 / 性别 / 身高体重、慢性病、症状、体温、eGFR、血钾、血磷、CKD 分期、饮食要求（低盐、低脂、糖尿病饮食、低蛋白、低钾、低磷、低嘌呤、少量多餐、限液）、质地（软食、半流质、流质、糊状）、忌口食材，以及药名、剂量、频次与服用时机。未提供的身高体重按 165 cm / 58 kg 估算并在结果页标出。</p>
+            </section>
+            <section class="card-panel faq">
+              <h3>常见问题</h3>
+              <details><summary>为什么数值不是大模型生成的？</summary><p>营养目标之间互相冲突（例如「多吃蔬果」与「限钾」），属于约束满足问题。程序用整数规划求解，所有数字可复现、可核对；大模型不参与任何数值计算。</p></details>
+              <details><summary>数据存在哪里？换电脑怎么办？</summary><p>都在 <code>%LOCALAPPDATA%\ElderDietPlanner\</code>：<code>auth.db</code> 存账号，<code>records.db</code> 存方案与使用记录。拷走这个文件夹即可迁移；删除即清空。</p></details>
+              <details><summary>忘记密码了怎么办？</summary><p>在程序目录双击 <b>重置登录密码.bat</b>，或关闭程序后删除 <code>auth.db</code>。只会清除账号密码，方案记录保留，重新打开程序按提示注册即可。</p></details>
+              <details><summary>能多个人共用吗？</summary><p>可以。支持注册多个账号，每个账号的方案、历史与使用记录互相隔离；单机版存在本机，公网演示版存在服务器。账号只属于这个程序，不是统一身份认证。</p></details>
+              <details><summary>结果能直接当营养处方吗？</summary><p>不能。食物成分是教学参考值，程序输出用于课程演示与辅助安排，正式使用前应由医生或注册营养师核对。</p></details>
+            </section>
+          </div>
+
+          <div class="card-panel about">
+            <h3>关于</h3>
+            <p><b>膳衡 · 老年慢病膳食安排</b>（v3.1）— 课程设计程序。求解：scipy.optimize.milp（HiGHS 整数规划）；界面：Python 标准库 http.server + 单页前端；数据：SQLite 本机存储；无任何外部网络请求。</p>
+            <p class="muted">数据表：52 种食材、37 道菜品、12 类慢病、12 种症状。食物成分数值为教学参考值（量级参照《中国食物成分表》）。</p>
+            <p class="disclaimer">本程序用于营养安排教学和辅助，不替代医生、药师或注册营养师的诊疗意见。</p>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <dialog class="dlg" id="confirmDialog">
+    <h3 id="confirmTitle">确认操作</h3>
+    <p id="confirmText"></p>
+    <div class="dlg-actions">
+      <button type="button" class="btn btn-tertiary" id="confirmCancel">取消</button>
+      <button type="button" class="btn btn-primary" id="confirmOk">确认</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

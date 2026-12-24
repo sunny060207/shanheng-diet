@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f766e'/%3E%3Ccircle cx='32' cy='32' r='15' fill='none' stroke='white' stroke-width='4'/%3E%3Cpath d='M24 32h16M24 40h10' stroke='white' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>登录 · 膳衡 · 老年慢病膳食安排</title>
+<link rel="stylesheet" href="/login.css">
+<script src="/login.js" defer></script>
+</head>
+<body>
+<svg class="svg-sprite" aria-hidden="true">
+  <symbol id="i-logo" viewBox="0 0 24 24"><path d="M5 11a7 7 0 0 1 14 0v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7Z"/><path d="M9 12h6M9 16h6M8 7c1-2 3-2 4 0"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.2A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.4 4.4M6.2 7.4A16.7 16.7 0 0 0 2 12s3.6 7 10 7c1.4 0 2.8-.3 4-.8"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 15A8.5 8.5 0 0 1 9 4a8.5 8.5 0 1 0 11 11Z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.6 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3 1.4 4.1L17.5 8.5l-4.1 1.4L12 14l-1.4-4.1-4.1-1.4 4.1-1.4L12 3ZM19 14l.8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8L19 14ZM5 13l1 2.8 2.8 1L6 17.8 5 21l-1-3.2-2.8-1L4 15.8 5 13Z"/></symbol>
+</svg>
+
+<div class="auth">
+  <aside class="auth-brand" aria-hidden="true">
+    <div class="brand-top">
+      <span class="brand-logo"><svg><use href="#i-logo"></use></svg></span>
+      <div><b>膳衡</b><small>老年慢病膳食安排</small></div>
+    </div>
+    <div class="brand-copy">
+      <p class="kicker">个体化配餐 · 医嘱核对</p>
+      <h2>把「低盐低脂、优质低蛋白」<br>变成一张具体到克的一日三餐</h2>
+      <ul>
+        <li><svg><use href="#i-check"></use></svg><span>12 类慢病自由组合，多病共存也能排</span></li>
+        <li><svg><use href="#i-check"></use></svg><span>52 种食材 · 37 道菜，按克数核算 8 项指标</span></li>
+        <li><svg><use href="#i-check"></use></svg><span>医嘱解析、服药时间轴、当日采购清单</span></li>
+        <li><svg><use href="#i-check"></use></svg><span>整数规划求解，数值不靠大模型编</span></li>
+      </ul>
+    </div>
+    <p class="brand-foot"><svg><use href="#i-shield"></use></svg>所有数据只保存在这台电脑上，不联网、不上传</p>
+  </aside>
+
+  <main class="auth-main">
+    <button class="theme-btn" id="themeToggle" type="button" aria-label="切换深浅色">
+      <svg class="t-sun"><use href="#i-sun"></use></svg>
+      <svg class="t-moon"><use href="#i-moon"></use></svg>
+    </button>
+
+    <div class="auth-card" id="authCard">
+      <span class="card-logo"><svg><use href="#i-logo"></use></svg></span>
+      <h1 id="title">欢迎回来</h1>
+      <p class="sub" id="sub">输入账号与密码，继续安排今天的一日三餐。</p>
+
+      <div class="notice" id="notice" hidden>
+        <svg><use href="#i-spark"></use></svg>
+        <span id="noticeText"></span>
+      </div>
+
+      <form id="loginForm" novalidate autocomplete="on">
+        <div class="field">
+          <label for="username">账号</label>
+          <div class="input">
+            <svg class="lead"><use href="#i-user"></use></svg>
+            <input id="username" name="username" type="text" maxlength="20"
+                   placeholder="2–20 位中文、字母、数字或下划线" autocomplete="username" required>
+          </div>
+          <p class="err" id="errUsername"></p>
+        </div>
+
+        <div class="field">
+          <label for="password">密码</label>
+          <div class="input">
+            <svg class="lead"><use href="#i-lock"></use></svg>
+            <input id="password" name="password" type="password" maxlength="128"
+                   placeholder="至少 6 位" autocomplete="current-password" required>
+            <button type="button" class="eye" id="eyeBtn" aria-label="显示密码" aria-pressed="false">
+              <svg><use href="#i-eye"></use></svg>
+            </button>
+          </div>
+          <p class="err" id="errPassword"></p>
+          <p class="caps" id="capsHint" hidden>大写锁定已开启</p>
+        </div>
+
+        <div class="field" id="confirmWrap" hidden>
+          <label for="confirm">再输入一次密码</label>
+          <div class="input">
+            <svg class="lead"><use href="#i-lock"></use></svg>
+            <input id="confirm" name="confirm" type="password" maxlength="128"
+                   placeholder="与新密码保持一致" autocomplete="new-password">
+          </div>
+          <div class="strength" id="strength" aria-live="polite">
+            <i></i><i></i><i></i><i></i><span id="strengthText"></span>
+          </div>
+          <p class="err" id="errConfirm"></p>
+        </div>
+
+        <div class="row" id="extrasRow">
+          <label class="check"><input type="checkbox" id="remember" checked><span>记住我（30 天内免登录）</span></label>
+          <button type="button" class="link" id="forgotBtn">忘记密码？</button>
+        </div>
+
+        <button class="primary" id="submitBtn" type="submit">
+          <span class="spinner" id="spinner" hidden></span>
+          <span id="submitText">登录</span>
+        </button>
+      </form>
+
+      <p class="msg" id="msg" role="alert" aria-live="assertive"></p>
+
+      <div class="alt" id="altRow" hidden>
+        <span id="altText">已经有账号？</span>
+        <button type="button" class="link" id="modeSwitch">去登录</button>
+      </div>
+
+      <p class="legal">数据只存在本机或演示服务器 · 不上传第三方 · v3.1</p>
+    </div>
+  </main>
+</div>
+
+<dialog class="dlg" id="forgotDialog">
+  <div class="dlg-head">
+    <h3>忘记密码怎么办</h3>
+    <button type="button" class="dlg-x" data-close="forgotDialog" aria-label="关闭"><svg><use href="#i-close"></use></svg></button>
+  </div>
+  <p>没有邮箱或短信验证，无法在线找回原密码。可以这样重置：</p>
+  <ol>
+    <li><b>本机版</b>：关闭程序后双击程序文件夹里的 <b>重置登录密码.bat</b>，按提示确认；</li>
+    <li><b>或者</b>关闭程序后删除数据目录下的 <code>auth.db</code>（打包版在 <code>%LOCALAPPDATA%\ElderDietPlanner\</code>）。</li>
+    <li><b>网页版（演示站）</b>：直接点登录页下方的「注册新账号」新建一个账号，旧账号由管理员重置。</li>
+  </ol>
+  <p class="dlg-note">重置只会清除账号和密码，已保存的方案与使用记录都会保留。重新打开程序后按提示注册一个新账号即可。</p>
+  <div class="dlg-actions"><button type="button" class="primary sm" data-close="forgotDialog">知道了</button></div>
+</dialog>
+
+<div class="toast" id="toast" role="status" hidden></div>
+</body>
+</html>
