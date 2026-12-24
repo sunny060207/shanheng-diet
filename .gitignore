@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+数据/*.db
+数据/*.jsonl
