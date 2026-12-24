@@ -5,7 +5,7 @@
 
 核心求解：线性整数规划（scipy.optimize.milp / HiGHS）
 """
-import os, re, csv, math
+import os, re, csv, math, time
 import numpy as np
 from scipy.optimize import milp, LinearConstraint, Bounds
 
@@ -21,6 +21,11 @@ NUT_KEYS = ["kcal", "protein", "fat", "carb", "na", "k", "p", "ca", "fiber", "gi
 NUT_CN = {"kcal": "能量(kcal)", "protein": "蛋白质(g)", "fat": "脂肪(g)", "carb": "碳水(g)",
           "na": "钠(mg)", "k": "钾(mg)", "p": "磷(mg)", "ca": "钙(mg)",
           "fiber": "膳食纤维(g)", "gi": "血糖生成指数", "purine": "嘌呤(mg)", "vitk": "维生素K(μg)"}
+
+# 食物质地分级：1 普通，2 软食，3 半流质，4 流质。
+# 数值越大越细软；按“至少这么软”筛选。
+TEXTURE_LABELS = {1: "普通", 2: "软食", 3: "半流质", 4: "流质"}
+TEXTURE_WORD_LEVEL = {"普食": 1, "普通": 1, "软食": 2, "糊状": 3, "半流质": 3, "流食": 4, "流质": 4, "管饲": 4}
 
 # ---------- 疾病 → 目标调整 ----------
 DISEASES = {
@@ -107,7 +112,7 @@ CONDITION_KEYWORDS = {
 
 def load_foods():
     foods = {}
-    with open(os.path.join(DATA, "foods.csv"), encoding="utf-8") as f:
+    with open(os.path.join(DATA, "foods.csv"), encoding="utf-8-sig") as f:
         for r in csv.DictReader(f):
             foods[r["名称"]] = {k: float(r[k]) for k in ["kcal", "蛋白", "脂肪", "碳水", "钠", "钾", "磷", "钙", "纤维", "GI", "嘌呤", "维K"]}
             foods[r["名称"]]["软食"] = int(r["软食"])
@@ -118,7 +123,7 @@ def load_foods():
 def load_dishes(foods):
     """返回 dish: {name, cat, soft, items:[(food, g)], nut:{...}}"""
     dishes = []
-    with open(os.path.join(DATA, "dishes.csv"), encoding="utf-8") as f:
+    with open(os.path.join(DATA, "dishes.csv"), encoding="utf-8-sig") as f:
         for r in csv.DictReader(f):
             items, nut = [], {k: 0.0 for k in NUT_KEYS}
             ok = True
@@ -148,8 +153,10 @@ def load_dishes(foods):
             if not ok:
                 continue
             nut["gi"] = nut["gi"] / nut["carb"] if nut["carb"] > 0.5 else 0
+            texture = int(r.get("质地等级") or (2 if r["软食"] == "1" else 1))
             dishes.append({"name": r["名称"], "cat": r["类别"], "soft": int(r["软食"]),
-                           "items": items, "nut": nut, "note": r["口味说明"]})
+                           "texture": texture, "items": items, "nut": nut,
+                           "note": r["口味说明"]})
     return dishes
 
 
@@ -316,15 +323,33 @@ def _dish_is_excluded(dish, exclusions):
     return False
 
 
-def build_candidates(dishes, diseases, orders, texture_soft, exclusions):
-    cands = []
+def build_candidates(dishes, diseases, orders, texture_level, exclusions):
+    """按质地档位筛选候选菜品（1 普通=不限，2 软食，3 半流质，4 流质），返回候选与放宽提示。"""
+    cands, warnings = [], []
     for mi, (meal, cat) in enumerate(SLOTS):
         if cat == "加餐":
             pool = [d for d in dishes if d["cat"] in ("加餐", "蛋奶")]
         else:
             pool = [d for d in dishes if d["cat"] == cat]
-        if texture_soft:
-            pool = [d for d in pool if d["soft"] == 1]
+        if texture_level == 2:
+            pool = [d for d in pool if d["soft"] == 1] or pool
+        elif texture_level >= 3:
+            chosen = None
+            for lv in range(texture_level, 1, -1):
+                cand_lv = [d for d in pool if d.get("texture", 2) >= lv]
+                if cand_lv:
+                    chosen = cand_lv
+                    if lv < texture_level:
+                        warnings.append(
+                            f"{meal}的“{cat}”缺少{TEXTURE_LABELS[texture_level]}菜品，已按"
+                            f"{TEXTURE_LABELS[lv]}提供，请切碎、煮软或打成糊。")
+                    break
+            if chosen is None:
+                chosen = [d for d in pool if d["soft"] == 1] or pool
+                warnings.append(
+                    f"{meal}的“{cat}”缺少{TEXTURE_LABELS[texture_level]}菜品，已按软食提供，"
+                    "请切碎、煮软或打成糊。")
+            pool = chosen
         if cat == "主食" and ("diabetes" in diseases or "dm_diet" in orders["diets"]):
             pool = [d for d in pool if d["nut"]["gi"] <= 70] or pool
         if "gout" in diseases or "low_purine" in orders["diets"]:
@@ -334,11 +359,13 @@ def build_candidates(dishes, diseases, orders, texture_soft, exclusions):
         if not pool:
             raise CandidateUnavailable(f"{meal}的“{cat}”在忌口或食物形态限制下没有可选菜品")
         cands.append(pool)
-    return cands
+    return cands, warnings
 
 
-def solve_day(dishes, targets, diseases, orders, texture_soft, exclusions=()):
-    cands = build_candidates(dishes, diseases, orders, texture_soft, exclusions)
+def solve_day(dishes, targets, diseases, orders, texture_level, exclusions=()):
+    t0 = time.time()
+    cands, texture_warnings = build_candidates(
+        dishes, diseases, orders, texture_level, exclusions)
 
     # 变量布局：每个 slot 的 (z, n) 对
     idx, var = [], 0
@@ -375,7 +402,8 @@ def solve_day(dishes, targets, diseases, orders, texture_soft, exclusions=()):
             A.append(row); bl.append(-np.inf); bu.append(0)
             row = np.zeros(n_var); row[ni] = 1; row[zi] = -1
             A.append(row); bl.append(0); bu.append(np.inf)
-    # 不重样：同类不同餐
+    # 不重样：同类不同餐（半流质/流质可选菜品少，允许少量重复）
+    repeat_limit = 1 if texture_level < 3 else (2 if texture_level == 3 else 3)
     for cat, ms in [("主食", [0, 2, 5]), ("荤菜", [3, 6]), ("素菜", [4, 7]), ("加餐", [8, 9])]:
         pool = cands[ms[0]]
         for d in pool:
@@ -386,7 +414,7 @@ def solve_day(dishes, targets, diseases, orders, texture_soft, exclusions=()):
                     if d2["name"] == name:
                         row[zi] = 1; hit = True
             if hit:
-                A.append(row); bl.append(-np.inf); bu.append(1)
+                A.append(row); bl.append(-np.inf); bu.append(repeat_limit)
 
     # 营养素行
     def nut_row(key):
@@ -465,19 +493,41 @@ def solve_day(dishes, targets, diseases, orders, texture_soft, exclusions=()):
     res = milp(c=c, constraints=LinearConstraint(np.array(A), np.array(bl), np.array(bu)),
                integrality=integrality, bounds=Bounds(lb, ub),
                options={"time_limit": 5, "mip_rel_gap": 0.03})
+    status_text = {0: "最优解", 1: "达到时间上限（当前可行解）",
+                   2: "不可行", 3: "无界", 4: "其他问题"}.get(int(res.status), "未知状态")
+    meta = {
+        "solver": "scipy.optimize.milp (HiGHS)",
+        "status": int(res.status),
+        "status_text": status_text,
+        "optimal": int(res.status) == 0,
+        "message": str(res.message),
+        "time_limit": 5,
+        "mip_gap": round(float(getattr(res, "mip_gap", 0.0) or 0.0), 4),
+        "nodes": int(getattr(res, "mip_node_count", 0) or 0),
+        "objective": round(float(res.fun), 4) if getattr(res, "fun", None) is not None else None,
+        "variables": int(n_var),
+        "constraints": int(len(A)),
+        "candidates": int(sum(len(pool) for pool in cands)),
+        "elapsed": round(time.time() - t0, 2),
+        "texture_level": int(texture_level),
+        "texture_warnings": texture_warnings,
+    }
     if res.x is None:
-        return None
+        return None, meta
     x = res.x
     plan = []
     for mi, (meal, cat) in enumerate(SLOTS):
         for d, (zi, ni) in zip(cands[mi], idx[mi]):
             if x[zi] > 0.5:
                 portions = x[ni] * 0.5
+                nut = {k: round(d["nut"][k] * portions, 1) for k in NUT_KEYS}
                 plan.append({"meal": meal, "slot": cat, "time": SLOT_TIME[meal],
                              "name": d["name"], "portion": round(portions, 1),
-                             "nut": {k: round(d["nut"][k] * portions, 1) for k in NUT_KEYS},
-                             "soft": d["soft"], "items": d["items"]})
-    return plan
+                             "nut": nut,
+                             "gl": round(d["nut"]["gi"] * d["nut"]["carb"] * portions / 100.0, 1),
+                             "soft": d["soft"], "texture": d.get("texture", 2),
+                             "items": d["items"]})
+    return plan, meta
 
 
 def summarize(plan, targets):
@@ -485,6 +535,7 @@ def summarize(plan, targets):
     # GI 用碳水加权重算
     carb = sum(p["nut"]["carb"] for p in plan if p["nut"]["gi"] > 0)
     tot["gi"] = round(sum(p["nut"]["gi"] * p["nut"]["carb"] for p in plan if p["nut"]["gi"] > 0) / carb, 1) if carb else 0
+    tot["gl"] = round(sum(p.get("gl", 0.0) for p in plan), 1)
     checks = []
     for k, (lo, hi) in targets.items():
         v = tot.get(k, 0)
@@ -493,8 +544,15 @@ def summarize(plan, targets):
             status = "high"
         elif v < lo * 0.98:
             status = "low"
+        binding = False
+        if status == "ok":
+            if lo > 0 and v <= lo * 1.08:
+                binding = True
+            elif hi > 0 and v >= hi * 0.92:
+                binding = True
         checks.append({"key": k, "label": NUT_CN[k], "value": round(v, 1),
-                       "lo": round(lo, 1), "hi": round(hi, 1), "status": status})
+                       "lo": round(lo, 1), "hi": round(hi, 1), "status": status,
+                       "binding": binding, "ratio": round(v / hi, 3) if hi else 0})
     return tot, checks
 
 
@@ -555,26 +613,45 @@ def generate(profile):
         "sore_throat", "dental_pain", "dyspepsia", "nausea",
         "vomiting", "diarrhea", "postop", "loss_appetite",
     }
-    texture_soft = (
-        ("dysphagia" in diseases)
-        or bool(easy_digest & set(conditions))
-        or any(x in ("糊状", "半流质", "流质", "软食") for x in orders["textures"])
-    )
+    texture_level = int(profile.get("texture", 1) or 1)
+    if "dysphagia" in diseases or bool(easy_digest & set(conditions)):
+        texture_level = max(texture_level, 2)
+    for word in orders["textures"]:
+        texture_level = max(texture_level, TEXTURE_WORD_LEVEL.get(word, 1))
+    texture_level = min(4, max(1, texture_level))
+    texture_soft = texture_level >= 2
 
     notes, conflicts = [], []
     try:
-        plan = solve_day(dishes, targets, diseases, orders, texture_soft, profile["allergies"])
+        plan, meta = solve_day(dishes, targets, diseases, orders, texture_level, profile["allergies"])
     except CandidateUnavailable as exc:
         return {"ok": False, "invalid": True, "field": "allergies", "error": str(exc)}
     if plan is None:
-        conflicts.append("在当前约束下无可行解：已放宽嘌呤与磷的上限后重试")
         relaxed = dict(targets)
         relaxed["purine"] = (0, 800 if "ckd" in diseases else 1000)
         relaxed["p"] = (0, 1200)
         try:
-            plan = solve_day(dishes, relaxed, diseases, orders, texture_soft, profile["allergies"])
+            plan, meta = solve_day(dishes, relaxed, diseases, orders, texture_level, profile["allergies"])
+            if plan is not None:
+                meta["relaxed"] = True
+                conflicts.append("在当前约束下无可行解：已放宽嘌呤与磷的上限后重试")
         except CandidateUnavailable as exc:
             return {"ok": False, "invalid": True, "field": "allergies", "error": str(exc)}
+    if plan is None and texture_level > 1:
+        # 半流质/流质可选菜品少，营养约束下可能无解；逐档放宽到能找到可行解为止
+        for fallback_level in range(texture_level - 1, 0, -1):
+            try:
+                plan, meta = solve_day(dishes, targets, diseases, orders, fallback_level, profile["allergies"])
+            except CandidateUnavailable:
+                continue
+            if plan is not None:
+                conflicts.append(
+                    f"{TEXTURE_LABELS[texture_level]}质地可选菜品不足，已放宽为"
+                    f"{TEXTURE_LABELS[fallback_level]}质地（固体食物请切碎煮软）。")
+                texture_level = fallback_level
+                meta["texture_relaxed"] = True
+                break
+        texture_soft = texture_level >= 2
     if plan is None:
         return {"ok": False, "error": "约束过于严格（多病共存下钠/钾/磷/能量互相冲突），请调整疾病或放宽医嘱",
                 "orders": orders, "targets": targets}
@@ -583,7 +660,14 @@ def generate(profile):
 
     # 提示
     if texture_soft:
-        notes.append("已结合吞咽能力或当前症状筛选软食菜品；食物可切碎、煮软或打成糊，进食时坐直并细嚼慢咽。")
+        if texture_level >= 3:
+            notes.append(
+                f"已按{TEXTURE_LABELS[texture_level]}质地筛选：以粥、羹、汤、奶、豆浆等细软食物为主；"
+                "固体菜品需切碎、煮烂或打成糊，进食时坐直并细嚼慢咽。")
+        else:
+            notes.append("已结合吞咽能力或当前症状筛选软食菜品；食物可切碎、煮软或打成糊，进食时坐直并细嚼慢咽。")
+    for warning in dict.fromkeys(meta.get("texture_warnings", [])):
+        notes.append(warning)
     for m in orders["meds"]:
         if m["tag"] == "warfarin":
             notes.append(f"【{m['name']}】绿叶菜（菠菜/油菜/西兰花）每日摄入量已控制在 {targets.get('vitk', (0,0))[0]:.0f}-{targets.get('vitk', (0,0))[1]:.0f} μg 之间，请保持每天差不多，不要忽多忽少。")
@@ -591,6 +675,22 @@ def generate(profile):
             notes.append(f"【{m['name']}】晨起空腹服用，30-60 分钟后再吃早餐；当天早餐避免牛奶/豆浆/钙片同时段。")
         if m["tag"] == "acei":
             notes.append(f"【{m['name']}】可能升高血钾，本方案已把钾限制在 {targets['k'][1]:.0f} mg 以内。")
+        if m["tag"] == "metformin":
+            notes.append(f"【{m['name']}】随第一口饭或餐后服，减少胃肠不适；避免空腹饮酒，长期服用可咨询医生是否监测维生素B12。")
+        if m["tag"] == "statin":
+            notes.append(f"【{m['name']}】按医嘱时间服用，避免大量西柚（葡萄柚）汁，以免影响部分他汀的代谢。")
+        if m["tag"] == "aspirin":
+            notes.append(f"【{m['name']}】肠溶片请餐后整片服，减少胃刺激；如出现黑便、持续胃痛或呕血请及时就医。")
+        if m["tag"] == "diuretic":
+            notes.append(f"【{m['name']}】可能引起低钾或脱水：本方案钾上限已按 {targets['k'][1]:.0f} mg 调整；如乏力、心悸、肌肉痉挛请复查电解质。")
+        if m["tag"] == "ppi":
+            notes.append(f"【{m['name']}】晨起餐前 30 分钟服；长期使用需按医嘱评估，必要时监测血镁和维生素B12。")
+        if m["tag"] == "bisphosphonate":
+            notes.append(f"【{m['name']}】晨起空腹用 200 ml 温水送服，服后保持直立 30 分钟；与钙剂、牛奶、铁剂分开服用。")
+        if m["tag"] == "digoxin":
+            notes.append(f"【{m['name']}】固定时间服；高纤维饮食可能影响吸收，尽量与餐间隔；出现恶心、黄视或心律明显变化请及时就医。")
+        if m["tag"] == "acarbose":
+            notes.append(f"【{m['name']}】必须随第一口饭嚼服；若发生低血糖，需用葡萄糖纠正（蔗糖起效慢）。")
         if m["tag"] == "sulfonylurea" or m["tag"] == "insulin":
             notes.append(f"【{m['name']}】有低血糖风险：必须按时进餐，随身携带糖块；出现心慌出冷汗立即测血糖。")
     if any(m["tag"] == "calcium" for m in orders["meds"]):
@@ -631,6 +731,50 @@ def generate(profile):
                 notes.append(f"{c['label']} 达 {c['value']}，高于目标上限 {c['hi']}，建议减少对应食物或咨询营养师。")
             else:
                 notes.append(f"{c['label']} 仅 {c['value']}，低于目标下限 {c['lo']}，可适当增加。")
+    gl = float(tot.get("gl", 0.0))
+    gl_limit = 100 if "diabetes" in diseases else 160
+    gl_level = "低" if gl < 100 else ("中" if gl < 160 else "高")
+    glycemic = {
+        "gl": round(gl, 1),
+        "level": gl_level,
+        "limit": gl_limit,
+        "diabetes": "diabetes" in diseases,
+        "note": "血糖负荷 GL = GI × 碳水 / 100；" + (
+            f"糖尿病建议全天控制在 {gl_limit} 以内。" if "diabetes" in diseases
+            else "一般人群 <100 为低、100–160 为中、>160 为高。"),
+    }
+    if "diabetes" in diseases and gl > gl_limit:
+        notes.append(f"全天血糖负荷 GL 约 {gl:.0f}（{gl_level}），高于糖尿病建议的 {gl_limit}，可适当减少主食份量或优先低GI主食。")
+
+    bottlenecks = []
+    for c in checks:
+        if not c.get("binding"):
+            continue
+        side = "lower" if (c["lo"] > 0 and c["value"] <= c["lo"] * 1.08) else "upper"
+        limit = c["lo"] if side == "lower" else c["hi"]
+        bottlenecks.append({
+            "key": c["key"], "label": c["label"], "value": c["value"],
+            "limit": limit, "side": side,
+            "text": f"{c['label']} {c['value']}（接近{'下限' if side == 'lower' else '上限'} {limit}）",
+        })
+    solver_summary = (
+        f"HiGHS 在 {meta['elapsed']} 秒内求得{meta['status_text']}"
+        f"（MIP gap {meta['mip_gap']:.1%}，{meta['variables']} 个变量 / {meta['constraints']} 条约束，"
+        f"候选菜品池 {meta['candidates']} 个）。"
+    )
+    if bottlenecks:
+        solver_summary += " 约束最紧的指标：" + "、".join(b["text"] for b in bottlenecks[:4]) + "。"
+    if meta.get("relaxed"):
+        solver_summary += " 首次未找到可行解，已放宽嘌呤/磷上限后重试。"
+    if meta.get("texture_warnings"):
+        solver_summary += " 部分餐位因半流质/流质可选菜品不足已适度放宽质地。"
+    explain = {"solver": meta, "bottlenecks": bottlenecks, "summary": solver_summary}
+    drug_guidance = [
+        {"name": m["name"], "class": m.get("class", ""), "timing": m["timing"],
+         "note": m["note"]}
+        for m in orders["meds"]
+    ]
+
     notes.append("本方案为营养辅助建议，不能替代医生和营养师的诊疗意见；出现水肿、乏力、食欲骤降请及时就医。")
 
     return {
@@ -643,11 +787,15 @@ def generate(profile):
             "allergies": profile["allergies"],
             "conditions": conditions,
             "temperature": labs.get("temperature"),
+            "texture": texture_level,
         },
         "plan": plan, "totals": {k: round(v, 1) for k, v in tot.items()},
         "shopping": build_shopping(plan),
         "checks": checks, "timeline": build_timeline(orders, plan),
-        "notes": notes, "conflicts": conflicts, "texture": texture_soft,
+        "notes": notes, "conflicts": conflicts,
+        "texture": texture_soft, "texture_level": texture_level,
+        "texture_label": TEXTURE_LABELS[texture_level],
+        "glycemic": glycemic, "explain": explain, "drug_guidance": drug_guidance,
     }
 
 

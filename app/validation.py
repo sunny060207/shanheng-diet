@@ -130,6 +130,16 @@ def validate_profile(raw):
     if len(orders) > 2000:
         raise ValidationError("orders", "医生医嘱不能超过 2000 个字符")
 
+    texture_raw = raw.get("texture", 1)
+    if texture_raw in (None, ""):
+        texture_raw = 1
+    try:
+        texture = int(texture_raw)
+    except (TypeError, ValueError):
+        raise ValidationError("texture", "食物质地选项不正确")
+    if texture not in (1, 2, 3, 4):
+        raise ValidationError("texture", "食物质地只能是普通、软食、半流质或流质")
+
     return {
         "name": name,
         "age": _number(raw.get("age"), "age", "年龄", 40, 110),
@@ -142,4 +152,5 @@ def validate_profile(raw):
         "labs": labs,
         "orders": orders,
         "allergies": _normalize_allergies(raw.get("allergies", [])),
+        "texture": texture,
     }

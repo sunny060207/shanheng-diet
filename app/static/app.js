@@ -20,6 +20,7 @@
     low_salt: "低盐", low_fat: "低脂", dm_diet: "糖尿病饮食", low_protein: "低蛋白", low_k: "低钾",
     low_p: "低磷", low_purine: "低嘌呤", small_meal: "少量多餐", fluid_limit: "限制液体",
   };
+  const TEXTURE_NAMES = { 1: "普通", 2: "软食", 3: "半流质", 4: "流质" };
   const MEALS = ["早餐", "上午加餐", "午餐", "下午加餐", "晚餐"];
   const THEME_KEY = "diet-theme";
   const $ = (id) => document.getElementById(id);
@@ -238,6 +239,7 @@
       },
       orders: $("orders").value,
       allergies: $("allergies").value,
+      texture: $("texture").value || 1,
     };
   };
   const applyProfile = (profile) => {
@@ -258,6 +260,7 @@
     $("lp").value = labs.p ?? "";
     $("stage").value = String(labs.ckd_stage ?? 0);
     $("orders").value = profile.orders || "";
+    $("texture").value = String(profile.texture ?? 1);
     const allergies = Array.isArray(profile.allergies)
       ? profile.allergies.join("、")
       : (profile.allergies || "");
@@ -338,6 +341,7 @@
           </article>`;
       }
       const kcal = dishes.reduce((sum, dish) => sum + Number(dish.nut.kcal || 0), 0);
+      const gl = dishes.reduce((sum, dish) => sum + Number(dish.gl || 0), 0);
       const rows = dishes.map((dish) => `
         <tr>
           <td><strong>${escapeHtml(dish.name)}</strong></td>
@@ -347,17 +351,18 @@
           <td class="num">${numberText(dish.nut.na)}</td>
           <td class="num">${numberText(dish.nut.k)}</td>
           <td class="num">${numberText(dish.nut.p)}</td>
+          <td class="num">${numberText(dish.gl, 1)}</td>
         </tr>`).join("");
       return `
         <article class="meal-card">
           <div class="meal-header">
             <strong>${meal}</strong>
-            <span>${escapeHtml(dishes[0].time)} · ${numberText(kcal)} kcal</span>
+            <span>${escapeHtml(dishes[0].time)} · ${numberText(kcal)} kcal · GL ${numberText(gl, 1)}</span>
           </div>
           <div class="table-shell">
             <table>
               <thead>
-                <tr><th>菜品</th><th class="num">份量</th><th class="num">能量</th><th class="num">蛋白</th><th class="num">钠</th><th class="num">钾</th><th class="num">磷</th></tr>
+                <tr><th>菜品</th><th class="num">份量</th><th class="num">能量</th><th class="num">蛋白</th><th class="num">钠</th><th class="num">钾</th><th class="num">磷</th><th class="num">GL</th></tr>
               </thead>
               <tbody>${rows}</tbody>
             </table>
@@ -371,12 +376,15 @@
       </section>`;
   };
   const renderNutrition = (result) => {
-    const rows = result.checks.map((check) => {
+    const checks = result.checks || [];
+    const rows = checks.map((check) => {
       const high = Number(check.hi);
       const low = Number(check.lo);
       const value = Number(check.value);
       const scale = Math.max(high * 1.15, value * 1.05, low * 1.15, 1);
       const percent = Math.min(100, Math.max(0, value / scale * 100));
+      const bandLeft = Math.min(100, Math.max(0, low / scale * 100));
+      const bandRight = Math.min(100, Math.max(0, high / scale * 100));
       const statusText = check.status === "ok" ? "达标" : (check.status === "high" ? "偏高" : "偏低");
       const statusClass = check.status === "ok" ? "tag-ok" : (check.status === "high" ? "tag-bad" : "tag-warn");
       const rangeText = low === 0
@@ -385,16 +393,37 @@
       return `
         <div class="nutrition-row">
           <div class="nutrition-label">${escapeHtml(check.label)}<small>${rangeText}</small></div>
-          <div class="bar"><i class="${check.status}" style="width:${percent.toFixed(1)}%"></i></div>
+          <div class="bar">
+            <b class="bar-band" style="left:${bandLeft.toFixed(1)}%;width:${Math.max(0, bandRight - bandLeft).toFixed(1)}%"></b>
+            <i class="${check.status}" style="width:${percent.toFixed(1)}%"></i>
+          </div>
           <div class="nutrition-value">
             <strong>${numberText(value, 1)}</strong>
             <span class="tag ${statusClass}">${statusText}</span>
           </div>
         </div>`;
     }).join("");
+    const okCount = checks.filter((check) => check.status === "ok").length;
+    const okPercent = checks.length ? Math.round(okCount / checks.length * 100) : 0;
+    const glycemic = result.glycemic;
+    const glTag = glycemic ? ({ 低: "tag-ok", 中: "tag-warn", 高: "tag-bad" }[glycemic.level] || "tag-muted") : "";
+    const glBlock = glycemic ? `
+      <div class="gl-card">
+        <div><span>血糖负荷 GL</span><strong>${numberText(glycemic.gl, 1)}</strong></div>
+        <span class="tag ${glTag}">${escapeHtml(glycemic.level)}</span>
+        <p>${escapeHtml(glycemic.note || "")}</p>
+      </div>` : "";
     return `
       <section class="content-section">
         <div class="section-heading"><h2>营养素核算</h2><span>按标准配方和实际份量累计</span></div>
+        <div class="nutrition-overview">
+          <div class="ring" style="--pct:${okPercent}"><b>${okPercent}%</b><small>达标率</small></div>
+          <div>
+            <p class="overview-title">${okCount} / ${checks.length} 项指标达标</p>
+            <p class="overview-note">浅绿色区为推荐范围，彩色条为实际摄入；超出范围会以红/橙色显示。</p>
+          </div>
+        </div>
+        ${glBlock}
         ${rows}
       </section>`;
   };
@@ -441,6 +470,67 @@
         <div class="shopping-grid">${rows || '<p class="history-empty">暂无食材</p>'}</div>
       </section>`;
   };
+  const renderExplain = (result) => {
+    const explain = result.explain;
+    if (!explain || !explain.solver) return "";
+    const solver = explain.solver;
+    const statusTag = solver.optimal ? "tag-ok" : "tag-warn";
+    const priority = explain.bottlenecks || [];
+    const chips = priority.length
+      ? priority.map((item) => `
+        <span class="bottleneck-chip ${item.side === "upper" ? "upper" : "lower"}">
+          <b>${escapeHtml(item.label)}</b>
+          <span>${numberText(item.value, 1)} / ${numberText(item.limit, 1)}</span>
+          <i>${item.side === "upper" ? "接近上限" : "接近下限"}</i>
+        </span>`).join("")
+      : '<span class="tag tag-muted">没有特别紧的单项约束</span>';
+    return `
+      <section class="content-section">
+        <div class="section-heading"><h2>求解报告</h2><span>整数规划 · ${escapeHtml(solver.solver || "scipy.optimize.milp")}</span></div>
+        <div class="solver-grid">
+          <div class="solver-card">
+            <span>求解状态</span>
+            <b><span class="tag ${statusTag}">${escapeHtml(solver.status_text || "—")}</span></b>
+            <small>${escapeHtml(solver.message || "")}</small>
+          </div>
+          <div class="solver-card">
+            <span>求解用时</span>
+            <b>${numberText(solver.elapsed, 2)} s</b>
+            <small>时间上限 ${numberText(solver.time_limit, 0)} s · MIP gap ${(Number(solver.mip_gap || 0) * 100).toFixed(1)}%</small>
+          </div>
+          <div class="solver-card">
+            <span>模型规模</span>
+            <b>${numberText(solver.variables)} 变量</b>
+            <small>${numberText(solver.constraints)} 条约束 · ${numberText(solver.candidates)} 个候选菜品</small>
+          </div>
+          <div class="solver-card">
+            <span>食物质地</span>
+            <b>${escapeHtml(result.texture_label || TEXTURE_NAMES[result.texture_level] || "普通")}</b>
+            <small>${solver.texture_relaxed ? "因可选菜品不足已放宽" : "按所选质地筛选"}</small>
+          </div>
+        </div>
+        <p class="explain-summary">${escapeHtml(explain.summary || "")}</p>
+        <div class="bottleneck-row"><span class="bottleneck-title">约束瓶颈</span>${chips}</div>
+      </section>`;
+  };
+
+  const renderDrugGuide = (result) => {
+    const rows = result.drug_guidance || [];
+    if (!rows.length) return "";
+    return `
+      <section class="content-section">
+        <div class="section-heading"><h2>药物—饮食相互作用</h2><span>${rows.length} 种药物</span></div>
+        <div class="drug-grid">
+          ${rows.map((item) => `
+            <article class="drug-card">
+              <div class="drug-head"><strong>${escapeHtml(item.name)}</strong>${item.class ? `<span class="tag tag-muted">${escapeHtml(item.class)}</span>` : ""}</div>
+              <p class="drug-timing">${escapeHtml(item.timing || "")}</p>
+              <p class="drug-note">${escapeHtml(item.note || "")}</p>
+            </article>`).join("")}
+        </div>
+      </section>`;
+  };
+
   const renderResult = (result, savedAt = "") => {
     currentResult = result;
     const profile = result.profile;
@@ -453,7 +543,7 @@
       dateText,
       diseases.length ? diseases.join("、") : "未选择慢性病",
       conditions.length ? conditions.join("、") : "无当前症状",
-      result.texture ? "软食适配" : "普通食物质地",
+      result.texture_label ? `${result.texture_label}质地` : (result.texture ? "软食适配" : "普通食物质地"),
     ].join(" · ");
     const summary = `
       <div class="summary-band">
@@ -472,6 +562,8 @@
       renderOrders(result),
       renderMeals(result.plan || []),
       renderNutrition(result),
+      renderExplain(result),
+      renderDrugGuide(result),
       renderTimeline(result.timeline),
       renderNotes(result),
       renderShopping(result.shopping),
@@ -654,7 +746,7 @@
           <article class="dish-card">
             <div class="dish-head"><strong>${escapeHtml(dish.name)}</strong>
               <span class="tag tag-muted">${escapeHtml(dish.cat)}</span>
-              ${dish.soft === 1 ? '<span class="tag tag-ok">软食</span>' : ""}
+              ${dish.texture ? `<span class="tag tag-ok">${escapeHtml(TEXTURE_NAMES[dish.texture] || "普通")}</span>` : ""}
             </div>
             ${dish.note ? `<p class="dish-note">${escapeHtml(dish.note)}</p>` : ""}
             <div class="dish-items">${items}</div>
@@ -665,6 +757,7 @@
               <span>钾 <b>${numberText(nut.k)}</b></span>
               <span>磷 <b>${numberText(nut.p)}</b></span>
               <span>GI <b>${numberText(nut.gi)}</b></span>
+              <span>GL <b>${numberText(Number(nut.gi) * Number(nut.carb) / 100, 1)}</b></span>
             </div>
           </article>`;
       }).join("")}</div>`;

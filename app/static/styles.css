@@ -1625,3 +1625,125 @@ th.num {
   .view#view-work .control-panel { display: none !important; }
   .content { padding: 0; }
 }
+
+/* ==========================================================================
+   v3.2 可视化、可解释求解报告、GL、质地与药物相互作用
+   ========================================================================== */
+.bar { position: relative; }
+.bar-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: inherit;
+  background: rgba(21, 115, 71, 0.18);
+  pointer-events: none;
+}
+.bar i { position: relative; z-index: 1; }
+[data-theme="dark"] .bar-band { background: rgba(75, 208, 140, 0.22); }
+
+.nutrition-overview {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.ring {
+  width: 64px;
+  height: 64px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: conic-gradient(var(--brand) calc(var(--pct, 0) * 1%), var(--line) 0);
+  position: relative;
+}
+.ring::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border-radius: 50%;
+  background: var(--surface);
+}
+.ring b, .ring small { position: relative; z-index: 1; text-align: center; line-height: 1.1; }
+.ring b { font-size: 15px; }
+.ring small { display: block; font-size: 9px; color: var(--muted); }
+.overview-title { margin: 0 0 4px; font-weight: 700; font-size: 13px; }
+.overview-note { margin: 0; color: var(--muted); font-size: 11px; }
+
+.gl-card {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface-soft);
+}
+.gl-card > div { display: flex; align-items: baseline; gap: 8px; }
+.gl-card span:first-child { color: var(--muted); font-size: 11px; }
+.gl-card strong { font-size: 18px; }
+.gl-card p { margin: 0; color: var(--muted); font-size: 11px; }
+
+.solver-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.solver-card {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.solver-card > span { color: var(--muted); font-size: 10px; }
+.solver-card b { font-size: 13px; }
+.solver-card small { color: var(--faint); font-size: 10px; line-height: 1.5; }
+.explain-summary { margin: 12px 0 8px; font-size: 12px; color: var(--muted); line-height: 1.7; }
+.bottleneck-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bottleneck-title { font-size: 11px; font-weight: 700; color: var(--muted); }
+.bottleneck-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.bottleneck-chip.lower { background: var(--brand-soft); color: var(--brand-deep); }
+.bottleneck-chip b { font-size: 11px; }
+.bottleneck-chip i { font-style: normal; font-size: 9px; opacity: .75; }
+
+.drug-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+.drug-card {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-soft);
+}
+.drug-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
+.drug-timing { margin: 0 0 4px; color: var(--muted); font-size: 11px; }
+.drug-note { margin: 0; font-size: 12px; line-height: 1.6; }
+
+@media (max-width: 900px) {
+  .solver-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 620px) {
+  .solver-grid { grid-template-columns: 1fr; }
+  .gl-card { grid-template-columns: auto auto; }
+  .gl-card p { grid-column: 1 / -1; }
+}
