@@ -127,6 +127,7 @@
     work: { title: "生成方案", eyebrow: "工作台", enter: () => loadOverview() },
     history: { title: "历史方案", eyebrow: "工作台", enter: () => loadHistory() },
     library: { title: "食材与菜品", eyebrow: "工作台", enter: () => loadLibrary() },
+    ai: { title: "AI 问答", eyebrow: "工作台", enter: () => loadAiStatus() },
     audit: { title: "使用记录", eyebrow: "工作台", enter: () => loadAudit() },
     account: { title: "账号设置", eyebrow: "系统", enter: () => loadAccount() },
     help: { title: "帮助与关于", eyebrow: "系统" },
@@ -883,6 +884,105 @@
       item.classList.toggle("active", item === button);
     });
     renderAudit();
+  });
+
+  /* ================= AI 问答 ================= */
+  let aiBusy = false;
+  const aiAddMessage = (role, text, sources) => {
+    const wrap = document.createElement("div");
+    wrap.className = "ai-msg " + role;
+    const bubble = document.createElement("div");
+    bubble.className = "ai-bubble";
+    bubble.textContent = text;
+    wrap.appendChild(bubble);
+    if (Array.isArray(sources) && sources.length) {
+      const src = document.createElement("div");
+      src.className = "ai-sources";
+      src.textContent = "参考：" + sources.map((s, i) =>
+        `[${i + 1}] ${s.title}`).join("　");
+      wrap.appendChild(src);
+    }
+    $("aiMessages").appendChild(wrap);
+    $("aiMessages").scrollTop = $("aiMessages").scrollHeight;
+    return wrap;
+  };
+  const loadAiStatus = async () => {
+    try {
+      const data = await requestJson("/api/ai/status");
+      const statusEl = $("aiStatus");
+      if (data.configured) {
+        statusEl.textContent = `已配置 DeepSeek（${data.model}）`;
+        statusEl.className = "ai-status ok";
+      } else {
+        statusEl.textContent = data.savable
+          ? "未配置 API Key（当前仅知识库检索）"
+          : "未配置 API Key（演示环境不可在页面保存）";
+        statusEl.className = "ai-status warn";
+      }
+      if (data.model) $("aiModel").value = data.model;
+      if (!data.savable) {
+        $("aiKey").disabled = true;
+        $("aiModel").disabled = true;
+        $("aiKeySave").disabled = true;
+        $("aiConfigHint").textContent =
+          "公网演示环境不允许在页面中保存 API Key；如需 AI 回答，请由管理员配置 DEEPSEEK_API_KEY 环境变量。";
+      }
+    } catch (error) {
+      $("aiStatus").textContent = "读取配置失败：" + error.message;
+      $("aiStatus").className = "ai-status warn";
+    }
+  };
+  const askAi = async (question) => {
+    const text = String(question || "").trim();
+    if (!text || aiBusy) return;
+    aiBusy = true;
+    $("aiAskBtn").disabled = true;
+    $("aiInput").value = "";
+    aiAddMessage("user", text);
+    const pending = aiAddMessage("assistant", "正在检索知识库并生成回答…");
+    try {
+      const data = await postJson("/api/ai/chat", { question: text });
+      pending.remove();
+      aiAddMessage("assistant", data.answer || "没有生成回答", data.sources || []);
+    } catch (error) {
+      pending.remove();
+      aiAddMessage("assistant", "调用失败：" + error.message);
+    } finally {
+      aiBusy = false;
+      $("aiAskBtn").disabled = false;
+    }
+  };
+  $("aiAskBtn").addEventListener("click", () => askAi($("aiInput").value));
+  $("aiInput").addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      askAi($("aiInput").value);
+    }
+  });
+  $("aiQuick").addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (button) askAi(button.textContent);
+  });
+  $("aiKeySave").addEventListener("click", async () => {
+    const msg = $("aiConfigMsg");
+    msg.textContent = "";
+    msg.className = "form-msg";
+    const button = $("aiKeySave");
+    button.disabled = true;
+    try {
+      const data = await postJson("/api/ai/config", {
+        api_key: $("aiKey").value.trim(),
+        model: $("aiModel").value.trim(),
+      });
+      $("aiKey").value = "";
+      msg.textContent = data.configured ? "已保存，AI 回答功能可用" : "已保存（当前未填写 Key）";
+      msg.className = "form-msg ok";
+      await loadAiStatus();
+    } catch (error) {
+      msg.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
   });
 
   /* ================= 账号设置 ================= */

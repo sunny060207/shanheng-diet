@@ -18,12 +18,13 @@ if BASE not in sys.path:
     sys.path.insert(0, BASE)
 
 try:
-    from . import engine, freeform
+    from . import ai_qa, engine, freeform
     from .audit import AuditLog
     from .auth import AuthError, AuthStore
     from .storage import PlanStore
     from .validation import ValidationError, validate_profile
 except ImportError:
+    import ai_qa
     import engine
     import freeform
     from audit import AuditLog
@@ -250,6 +251,13 @@ class Handler(BaseHTTPRequestHandler):
             dishes = engine.load_dishes(foods)
             self._json(200, {"ok": True, "foods": foods, "dishes": dishes})
             return
+        if path == "/api/ai/status":
+            if not self._authed():
+                self._json(401, {"ok": False, "error": "请先登录后再使用"})
+                return
+            self._json(200, {"ok": True, "savable": not getattr(self.server, "public", False),
+                             **ai_qa.status()})
+            return
         if path == "/api/overview":
             user = self._current_user()
             if not user:
@@ -306,7 +314,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path not in ("/api/generate", "/api/plans", "/api/login", "/api/logout",
                         "/api/register", "/api/account/username",
-                        "/api/account/password"):
+                        "/api/account/password", "/api/ai/chat", "/api/ai/config"):
             self._json(404, {"ok": False, "error": "接口不存在"})
             return
 
@@ -329,6 +337,10 @@ class Handler(BaseHTTPRequestHandler):
                 self._change_password(payload)
             elif path == "/api/generate":
                 self._generate(payload)
+            elif path == "/api/ai/chat":
+                self._ai_chat(payload)
+            elif path == "/api/ai/config":
+                self._ai_config(payload)
             else:
                 self._save_plan(payload)
         except RequestProblem as exc:
@@ -459,6 +471,33 @@ class Handler(BaseHTTPRequestHandler):
         self._clear_session_cookie()
         self._json(200, {"ok": True, "authed": False})
 
+    def _ai_chat(self, payload):
+        question = payload.get("question")
+        if not isinstance(question, str) or not question.strip():
+            self._json(400, {"ok": False, "error": "请输入问题"})
+            return
+        result = ai_qa.ask(question)
+        self._json(200 if result.get("ok") else 502, result)
+
+    def _ai_config(self, payload):
+        if getattr(self.server, "public", False):
+            self._json(403, {"ok": False, "error": "公网演示环境不允许在页面中保存 API Key"})
+            return
+        api_key = payload.get("api_key")
+        model = payload.get("model")
+        if api_key is not None and not isinstance(api_key, str):
+            self._json(400, {"ok": False, "error": "API Key 格式不正确"})
+            return
+        if model is not None and not isinstance(model, str):
+            self._json(400, {"ok": False, "error": "模型名称格式不正确"})
+            return
+        try:
+            ai_qa.save_config(api_key or "", model or "")
+        except Exception as exc:
+            self._json(500, {"ok": False, "error": f"保存配置失败：{str(exc)[:80]}"})
+            return
+        self._json(200, {"ok": True, **ai_qa.status()})
+
     def _generate(self, payload):
         current = self._current_user()
         parsed_info = None
@@ -550,6 +589,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def create_server(port=0, db_path=None, public=False, host="127.0.0.1"):
     path = Path(db_path) if db_path else Path(ROOT) / "数据" / "records.db"
+    ai_qa.CONFIG_PATH = str(Path(path).with_name("ai_config.json"))
     store = PlanStore(path)
     audit = AuditLog(path)
     auth = AuthStore(Path(path).with_name("auth.db"))

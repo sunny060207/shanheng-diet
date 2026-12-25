@@ -1747,3 +1747,47 @@ th.num {
   .gl-card { grid-template-columns: auto auto; }
   .gl-card p { grid-column: 1 / -1; }
 }
+
+/* ==========================================================================
+   v3.3 AI 饮食问答（RAG）
+   ========================================================================== */
+.ai-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.ai-chat-panel { display: flex; flex-direction: column; min-height: 560px; }
+.ai-chat-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.ai-status { font-size: 11px; color: var(--muted); }
+.ai-status.ok { color: var(--success); }
+.ai-status.warn { color: var(--accent); }
+.ai-messages {
+  flex: 1; min-height: 280px; max-height: 480px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 10px; padding: 12px;
+  background: var(--surface-soft); border: 1px solid var(--line); border-radius: 10px;
+}
+.ai-msg { display: flex; flex-direction: column; max-width: 92%; }
+.ai-msg.user { align-self: flex-end; align-items: flex-end; }
+.ai-msg.assistant { align-self: flex-start; }
+.ai-bubble {
+  padding: 9px 12px; border-radius: 12px; font-size: 12px; line-height: 1.65;
+  white-space: pre-wrap; word-break: break-word;
+}
+.ai-msg.user .ai-bubble { background: var(--brand); color: #fff; border-bottom-right-radius: 4px; }
+.ai-msg.assistant .ai-bubble {
+  background: var(--surface); border: 1px solid var(--line); border-bottom-left-radius: 4px;
+}
+.ai-sources { margin-top: 4px; font-size: 10px; color: var(--muted); line-height: 1.6; }
+.ai-quick { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.ai-input-row { display: flex; gap: 8px; align-items: flex-end; }
+.ai-input-row textarea {
+  flex: 1; resize: vertical; min-height: 48px; padding: 8px;
+  border: 1px solid var(--line-strong); border-radius: 8px;
+  background: var(--surface); color: var(--ink); font: inherit;
+}
+.ai-side { display: flex; flex-direction: column; gap: 6px; align-self: start; }
+.ai-side h3 { margin: 0; }
+.ai-side input {
+  width: 100%; padding: 7px 9px; border: 1px solid var(--line-strong);
+  border-radius: 6px; background: var(--surface); color: var(--ink);
+}
+.ai-side hr { border: 0; border-top: 1px solid var(--line); margin: 10px 0; width: 100%; }
+@media (max-width: 900px) {
+  .ai-layout { grid-template-columns: 1fr; }
+}

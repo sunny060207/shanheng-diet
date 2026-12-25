@@ -49,13 +49,14 @@
         <a class="nav-item" data-view="work" href="#/work"><svg class="icon"><use href="#icon-home"></use></svg><span>生成方案</span></a>
         <a class="nav-item" data-view="history" href="#/history"><svg class="icon"><use href="#icon-clock"></use></svg><span>历史方案</span></a>
         <a class="nav-item" data-view="library" href="#/library"><svg class="icon"><use href="#icon-book"></use></svg><span>食材与菜品</span></a>
+        <a class="nav-item" data-view="ai" href="#/ai"><svg class="icon"><use href="#icon-spark"></use></svg><span>AI 问答</span></a>
         <a class="nav-item" data-view="audit" href="#/audit"><svg class="icon"><use href="#icon-list"></use></svg><span>使用记录</span></a>
         <p class="nav-group">系统</p>
         <a class="nav-item" data-view="account" href="#/account"><svg class="icon"><use href="#icon-settings"></use></svg><span>账号设置</span></a>
         <a class="nav-item" data-view="help" href="#/help"><svg class="icon"><use href="#icon-help"></use></svg><span>帮助与关于</span></a>
       </nav>
       <div class="side-foot">
-        <span class="local-badge"><svg class="icon"><use href="#icon-shield"></use></svg>仅本机 · 不上传</span>
+        <span class="local-badge"><svg class="icon"><use href="#icon-shield"></use></svg>本地数据 · AI 可选</span>
         <span class="ver">v3.1</span>
       </div>
     </aside>
@@ -307,6 +308,50 @@
         </section>
 
         <!-- ============ 历史方案 ============ -->
+        <section class="view" id="view-ai" hidden>
+          <div class="view-head">
+            <div>
+              <h2>AI 饮食问答</h2>
+              <p>基于内置食材、菜品、药物—饮食规则和营养目标规则检索；AI 只负责组织语言，营养数值仍由程序计算。</p>
+            </div>
+          </div>
+          <div class="ai-layout">
+            <div class="card-panel ai-chat-panel">
+              <div class="ai-chat-head">
+                <span class="tag tag-ok">RAG</span>
+                <span id="aiStatus" class="ai-status">检查配置…</span>
+              </div>
+              <div id="aiMessages" class="ai-messages" aria-live="polite">
+                <div class="ai-msg assistant"><div class="ai-bubble">你好，我可以回答食材营养、菜品配方、营养目标规则和药物—饮食注意事项。也可以先点下面的常见问题。</div></div>
+              </div>
+              <div class="ai-quick" id="aiQuick">
+                <button type="button" class="chip-btn">血钾高能不能吃香蕉？</button>
+                <button type="button" class="chip-btn">华法林和菠菜怎么吃？</button>
+                <button type="button" class="chip-btn">糖尿病能喝小米粥吗？</button>
+                <button type="button" class="chip-btn">半流质可以选哪些菜？</button>
+              </div>
+              <div class="ai-input-row">
+                <textarea id="aiInput" rows="2" maxlength="1000" placeholder="例如：血钾 5.2，能不能吃菠菜？"></textarea>
+                <button id="aiAskBtn" class="btn btn-primary" type="button">发送</button>
+              </div>
+              <p class="hint">回答仅用于营养参考和课程演示，不替代医生或营养师；请勿根据回答自行调整药物剂量。</p>
+            </div>
+            <aside class="card-panel ai-side">
+              <h3>AI 配置</h3>
+              <p class="hint" id="aiConfigHint">在本地填写 DeepSeek API Key 后即可生成 AI 回答；Key 只保存在本机数据目录或环境变量中。</p>
+              <label for="aiKey">DeepSeek API Key</label>
+              <input id="aiKey" type="password" autocomplete="off" placeholder="sk-...">
+              <label for="aiModel">模型</label>
+              <input id="aiModel" type="text" value="deepseek-chat" autocomplete="off">
+              <button id="aiKeySave" class="btn btn-secondary" type="button">保存配置</button>
+              <p class="form-msg" id="aiConfigMsg"></p>
+              <hr>
+              <h3>知识库</h3>
+              <p class="hint">52 种食材 · 37 道菜 · 17 种药物提示 · 营养目标、质地分级与 GL 规则。回答下方会显示检索到的引用来源。</p>
+            </aside>
+          </div>
+        </section>
+
         <section class="view" id="view-history" hidden>
           <div class="view-head">
             <div>
@@ -450,7 +495,7 @@
 
           <div class="card-panel about">
             <h3>关于</h3>
-            <p><b>膳衡 · 老年慢病膳食安排</b>（v3.1）— 课程设计程序。求解：scipy.optimize.milp（HiGHS 整数规划）；界面：Python 标准库 http.server + 单页前端；数据：SQLite 本机存储；无任何外部网络请求。</p>
+            <p><b>膳衡 · 老年慢病膳食安排</b>（v3.1）— 课程设计程序。求解：scipy.optimize.milp（HiGHS 整数规划）；界面：Python 标准库 http.server + 单页前端；数据：SQLite 本机存储；除可选的 AI 问答（配置后调用 DeepSeek）外无外部网络请求。</p>
             <p class="muted">数据表：52 种食材、37 道菜品、12 类慢病、12 种症状。食物成分数值为教学参考值（量级参照《中国食物成分表》）。</p>
             <p class="disclaimer">本程序用于营养安排教学和辅助，不替代医生、药师或注册营养师的诊疗意见。</p>
           </div>
