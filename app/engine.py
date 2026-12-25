@@ -323,7 +323,7 @@ def _dish_is_excluded(dish, exclusions):
     return False
 
 
-def build_candidates(dishes, diseases, orders, texture_level, exclusions):
+def build_candidates(dishes, diseases, orders, texture_level, exclusions, hard_exclude=()):
     """按质地档位筛选候选菜品（1 普通=不限，2 软食，3 半流质，4 流质），返回候选与放宽提示。"""
     cands, warnings = [], []
     for mi, (meal, cat) in enumerate(SLOTS):
@@ -356,16 +356,26 @@ def build_candidates(dishes, diseases, orders, texture_level, exclusions):
             pool = [d for d in pool if d["nut"]["purine"] <= 90] or pool
         if exclusions:
             pool = [d for d in pool if not _dish_is_excluded(d, exclusions)]
+        if hard_exclude:
+            kept = [d for d in pool if d["name"] not in hard_exclude]
+            if kept:
+                pool = kept
+            else:
+                warnings.append(
+                    f"{meal}的“{cat}”菜品在最近一天已用过且没有替代，本次允许重复以保持可行。")
         if not pool:
             raise CandidateUnavailable(f"{meal}的“{cat}”在忌口或食物形态限制下没有可选菜品")
         cands.append(pool)
     return cands, warnings
 
 
-def solve_day(dishes, targets, diseases, orders, texture_level, exclusions=()):
+def solve_day(dishes, targets, diseases, orders, texture_level, exclusions=(), recent=None):
     t0 = time.time()
+    recent = recent or {}
+    hard = set(recent.get("hard") or [])
+    recent_counts = recent.get("soft") or {}
     cands, texture_warnings = build_candidates(
-        dishes, diseases, orders, texture_level, exclusions)
+        dishes, diseases, orders, texture_level, exclusions, hard_exclude=hard)
 
     # 变量布局：每个 slot 的 (z, n) 对
     idx, var = [], 0
@@ -489,6 +499,13 @@ def solve_day(dishes, targets, diseases, orders, texture_level, exclusions=()):
     for mi, pairs in enumerate(idx):
         for (zi, ni) in pairs:
             c[ni] = 0.02
+    # 跨天重复惩罚：近 7 天已出现过的菜品尽量不再选；重复次数越多惩罚越高
+    if recent_counts:
+        for mi, pairs in enumerate(idx):
+            for d, (zi, ni) in zip(cands[mi], idx[mi]):
+                count = int(recent_counts.get(d["name"], 0) or 0)
+                if count:
+                    c[zi] += 40.0 * min(count, 3)
 
     res = milp(c=c, constraints=LinearConstraint(np.array(A), np.array(bl), np.array(bu)),
                integrality=integrality, bounds=Bounds(lb, ub),
@@ -511,6 +528,8 @@ def solve_day(dishes, targets, diseases, orders, texture_level, exclusions=()):
         "elapsed": round(time.time() - t0, 2),
         "texture_level": int(texture_level),
         "texture_warnings": texture_warnings,
+        "history_hard": len(hard),
+        "history_soft": len(recent_counts),
     }
     if res.x is None:
         return None, meta
@@ -594,7 +613,7 @@ def build_timeline(orders, plan):
     return tl
 
 
-def generate(profile):
+def generate(profile, recent=None):
     try:
         profile = validate_profile(profile)
     except ValidationError as exc:
@@ -623,7 +642,8 @@ def generate(profile):
 
     notes, conflicts = [], []
     try:
-        plan, meta = solve_day(dishes, targets, diseases, orders, texture_level, profile["allergies"])
+        plan, meta = solve_day(dishes, targets, diseases, orders, texture_level,
+                               profile["allergies"], recent=recent)
     except CandidateUnavailable as exc:
         return {"ok": False, "invalid": True, "field": "allergies", "error": str(exc)}
     if plan is None:
@@ -631,7 +651,8 @@ def generate(profile):
         relaxed["purine"] = (0, 800 if "ckd" in diseases else 1000)
         relaxed["p"] = (0, 1200)
         try:
-            plan, meta = solve_day(dishes, relaxed, diseases, orders, texture_level, profile["allergies"])
+            plan, meta = solve_day(dishes, relaxed, diseases, orders, texture_level,
+                                   profile["allergies"], recent=recent)
             if plan is not None:
                 meta["relaxed"] = True
                 conflicts.append("在当前约束下无可行解：已放宽嘌呤与磷的上限后重试")
@@ -641,7 +662,8 @@ def generate(profile):
         # 半流质/流质可选菜品少，营养约束下可能无解；逐档放宽到能找到可行解为止
         for fallback_level in range(texture_level - 1, 0, -1):
             try:
-                plan, meta = solve_day(dishes, targets, diseases, orders, fallback_level, profile["allergies"])
+                plan, meta = solve_day(dishes, targets, diseases, orders, fallback_level,
+                                       profile["allergies"], recent=recent)
             except CandidateUnavailable:
                 continue
             if plan is not None:
@@ -652,11 +674,29 @@ def generate(profile):
                 meta["texture_relaxed"] = True
                 break
         texture_soft = texture_level >= 2
+    if plan is None and (recent or {}).get("hard"):
+        # 极端情况下，避开昨天菜品可能导致无解；允许重复但保留近 7 天的软避让
+        fallback = generate(profile, recent={"hard": [], "soft": (recent or {}).get("soft") or {}})
+        if fallback.get("ok"):
+            fallback.setdefault("notes", []).append(
+                "为避开最近一天菜品，候选池不足；本次已允许部分重复以生成可行方案。")
+        return fallback
     if plan is None:
         return {"ok": False, "error": "约束过于严格（多病共存下钠/钾/磷/能量互相冲突），请调整疾病或放宽医嘱",
                 "orders": orders, "targets": targets}
 
     tot, checks = summarize(plan, targets)
+    recent_names = set(((recent or {}).get("soft") or {}).keys())
+    if recent_names:
+        repeated = []
+        for item in plan:
+            if item["name"] in recent_names and item["name"] not in repeated:
+                repeated.append(item["name"])
+        if repeated:
+            notes.append("已优先避开最近 7 天已保存方案中的菜品；受候选或约束限制，本次仍有重复："
+                         + "、".join(repeated) + "。")
+        else:
+            notes.append("已自动避开最近 7 天已保存方案中的菜品。")
 
     # 提示
     if texture_soft:

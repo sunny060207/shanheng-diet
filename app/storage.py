@@ -3,7 +3,7 @@
 import json
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 
@@ -134,6 +134,46 @@ class PlanStore:
             "profile": json.loads(row["profile_json"]),
             "result": json.loads(row["result_json"]),
         }
+
+    def recent_dish_history(self, owner="", days=7):
+        """返回最近 days 天已保存方案中的菜品：昨天用过的作为硬避开，近 7 天计数作为软避开。"""
+        now = datetime.now().astimezone()
+        cutoff = now - timedelta(days=days)
+        yesterday = (now - timedelta(days=1)).date()
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT created_at, result_json FROM plans WHERE owner = ? "
+                "ORDER BY id DESC LIMIT 50", (owner,)).fetchall()
+        soft, hard = {}, set()
+        latest_date = None
+        for row in rows:
+            try:
+                when = datetime.fromisoformat(row["created_at"])
+                if when.tzinfo is None:
+                    when = when.astimezone()
+            except (TypeError, ValueError):
+                continue
+            if when < cutoff:
+                continue
+            try:
+                result = json.loads(row["result_json"] or "{}")
+            except (TypeError, ValueError):
+                continue
+            names = {
+                str(item.get("name") or "").strip()
+                for item in (result.get("plan") or [])
+                if isinstance(item, dict) and item.get("name")
+            }
+            if latest_date is None:
+                latest_date = when.date()
+                # 最新一份方案若在最近一天内，下次生成明确避开它（同一天连续测试也生效）
+                if when.date() >= yesterday:
+                    hard |= names
+            if when.date() == yesterday:
+                hard |= names
+            for name in names:
+                soft[name] = soft.get(name, 0) + 1
+        return {"hard": sorted(hard), "soft": soft}
 
     def delete(self, plan_id, owner=None):
         if owner is None:

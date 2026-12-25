@@ -520,7 +520,13 @@ class Handler(BaseHTTPRequestHandler):
             self._json(429, {"ok": False, "error": "正在计算上一份方案，请稍后再试"})
             return
         try:
-            result = engine.generate(payload)
+            recent = {"hard": [], "soft": {}}
+            if current:
+                try:
+                    recent = self.server.store.recent_dish_history(owner=current, days=7)
+                except Exception:
+                    recent = {"hard": [], "soft": {}}
+            result = engine.generate(payload, recent=recent)
         finally:
             GENERATE_LOCK.release()
         if isinstance(result, dict):
@@ -557,7 +563,13 @@ class Handler(BaseHTTPRequestHandler):
             self._json(429, {"ok": False, "error": "正在计算上一份方案，请稍后再试"})
             return
         try:
-            result = engine.generate(normalized)
+            recent = {"hard": [], "soft": {}}
+            if current:
+                try:
+                    recent = self.server.store.recent_dish_history(owner=current, days=7)
+                except Exception:
+                    recent = {"hard": [], "soft": {}}
+            result = engine.generate(normalized, recent=recent)
         finally:
             GENERATE_LOCK.release()
         if not result.get("ok"):
