@@ -376,6 +376,84 @@
         <div class="meal-grid">${cards}</div>
       </section>`;
   };
+  const macroEnergyChart = (totals) => {
+    const protein = Number(totals?.protein) || 0;
+    const fat = Number(totals?.fat) || 0;
+    const carb = Number(totals?.carb) || 0;
+    const items = [
+      { name: "蛋白质", grams: protein, kcal: protein * 4, dot: "dot-protein", seg: "seg-protein" },
+      { name: "脂肪", grams: fat, kcal: fat * 9, dot: "dot-fat", seg: "seg-fat" },
+      { name: "碳水", grams: carb, kcal: carb * 4, dot: "dot-carb", seg: "seg-carb" },
+    ];
+    const total = items.reduce((sum, item) => sum + item.kcal, 0);
+    const radius = 42;
+    const circumference = 2 * Math.PI * radius;
+    let offset = 0;
+    const segments = items.map((item) => {
+      const length = total > 0 ? item.kcal / total * circumference : 0;
+      const circle = `<circle class="donut-seg ${item.seg}" cx="60" cy="60" r="${radius}" stroke-dasharray="${length.toFixed(2)} ${(circumference - length).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}"></circle>`;
+      offset += length;
+      return circle;
+    }).join("");
+    const legend = items.map((item) => {
+      const percent = total > 0 ? Math.round(item.kcal / total * 100) : 0;
+      return `<div class="legend-row"><i class="legend-dot ${item.dot}"></i><span>${item.name}</span><b>${percent}%</b><small>${numberText(item.grams, 1)} g</small></div>`;
+    }).join("");
+    return `<div class="viz-card">
+      <div class="viz-head"><h3>三大营养素供能比</h3><span>按供能计算</span></div>
+      <div class="donut-wrap">
+        <svg class="donut-svg" viewBox="0 0 120 120" role="img" aria-label="三大营养素供能比">
+          <circle class="donut-base" cx="60" cy="60" r="${radius}"></circle>
+          <g transform="rotate(-90 60 60)">${segments}</g>
+          <text class="donut-value" x="60" y="57" text-anchor="middle">${Math.round(total)}</text>
+          <text class="donut-label" x="60" y="72" text-anchor="middle">供能 kcal</text>
+        </svg>
+        <div class="macro-legend">${legend}</div>
+      </div>
+    </div>`;
+  };
+  const mealEnergyChart = (plan) => {
+    const meals = ["早餐", "上午加餐", "午餐", "下午加餐", "晚餐"];
+    const values = Object.fromEntries(meals.map((meal) => [meal, 0]));
+    (plan || []).forEach((item) => {
+      if (item && values[item.meal] !== undefined) {
+        values[item.meal] += Number(item.nut?.kcal) || 0;
+      }
+    });
+    const maxRaw = Math.max(...meals.map((meal) => values[meal]), 1);
+    const yMax = Math.max(200, Math.ceil(maxRaw / 200) * 200);
+    const W = 340, H = 180, left = 36, right = 12, top = 24, bottom = 30;
+    const plotW = W - left - right, plotH = H - top - bottom;
+    const x = (index) => left + plotW * index / (meals.length - 1);
+    const y = (value) => top + plotH - (value / yMax) * plotH;
+    const points = meals.map((meal, index) => `${x(index).toFixed(1)},${y(values[meal]).toFixed(1)}`);
+    const line = `M${points.join(" L")}`;
+    const area = `${line} L${x(meals.length - 1).toFixed(1)},${(top + plotH).toFixed(1)} L${x(0).toFixed(1)},${(top + plotH).toFixed(1)} Z`;
+    const ticks = [0, yMax / 2, yMax];
+    const grid = ticks.map((tick) => (
+      `<line class="chart-grid" x1="${left}" y1="${y(tick).toFixed(1)}" x2="${W - right}" y2="${y(tick).toFixed(1)}"></line>` +
+      `<text class="chart-axis" x="${left - 6}" y="${(y(tick) + 3).toFixed(1)}" text-anchor="end">${Math.round(tick)}</text>`
+    )).join("");
+    const labels = meals.map((meal, index) => (
+      `<text class="chart-axis" x="${x(index).toFixed(1)}" y="${H - 9}" text-anchor="middle">${meal}</text>`
+    )).join("");
+    const dots = meals.map((meal, index) => {
+      const anchor = index === 0 ? "start" : (index === meals.length - 1 ? "end" : "middle");
+      const dx = index === 0 ? 4 : (index === meals.length - 1 ? -4 : 0);
+      return `<circle class="chart-dot" cx="${x(index).toFixed(1)}" cy="${y(values[meal]).toFixed(1)}" r="3.2"></circle>` +
+        `<text class="chart-value" x="${(x(index) + dx).toFixed(1)}" y="${(y(values[meal]) - 8).toFixed(1)}" text-anchor="${anchor}">${Math.round(values[meal])}</text>`;
+    }).join("");
+    return `<div class="viz-card">
+      <div class="viz-head"><h3>各餐能量分布</h3><span>kcal · 按出餐顺序连线</span></div>
+      <svg class="line-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="各餐能量分布折线图">
+        ${grid}
+        <path class="chart-area" d="${area}"></path>
+        <path class="chart-line" d="${line}"></path>
+        ${dots}
+        ${labels}
+      </svg>
+    </div>`;
+  };
   const renderNutrition = (result) => {
     const checks = result.checks || [];
     const rows = checks.map((check) => {
@@ -421,10 +499,14 @@
           <div class="ring" style="--pct:${okPercent}"><b>${okPercent}%</b><small>达标率</small></div>
           <div>
             <p class="overview-title">${okCount} / ${checks.length} 项指标达标</p>
-            <p class="overview-note">浅绿色区为推荐范围，彩色条为实际摄入；超出范围会以红/橙色显示。</p>
+            <p class="overview-note">上方看供能结构与各餐分布；下方浅绿色区为推荐范围，彩色条为实际摄入，超出范围会以红/橙色显示。</p>
           </div>
         </div>
         ${glBlock}
+        <div class="viz-grid">
+          ${macroEnergyChart(result.totals || {})}
+          ${mealEnergyChart(result.plan || [])}
+        </div>
         ${rows}
       </section>`;
   };

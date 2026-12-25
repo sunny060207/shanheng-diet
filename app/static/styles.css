@@ -1795,3 +1795,42 @@ th.num {
 .ai-mode .chip-btn { font-size: 11px; padding: 4px 9px; }
 .ai-sources a { color: var(--brand); text-decoration: none; }
 .ai-sources a:hover { text-decoration: underline; }
+
+/* ==========================================================================
+   v3.4 图表：三大营养素供能比 + 各餐能量折线图
+   ========================================================================== */
+.viz-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 12px; margin-bottom: 12px; }
+.viz-card {
+  border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+  background: var(--surface); min-height: 220px; overflow: hidden;
+}
+.viz-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.viz-head h3 { margin: 0; font-size: 13px; }
+.viz-head span { color: var(--muted); font-size: 10px; }
+.donut-wrap { display: flex; align-items: center; gap: 14px; }
+.donut-svg { width: 148px; height: 148px; flex: 0 0 auto; }
+.donut-base { fill: none; stroke: var(--line); stroke-width: 16; }
+.donut-seg { fill: none; stroke-width: 16; }
+.seg-protein { stroke: var(--brand); }
+.seg-fat { stroke: var(--accent); }
+.seg-carb { stroke: #2563eb; }
+.donut-value { fill: var(--ink); font-size: 18px; font-weight: 700; }
+.donut-label { fill: var(--muted); font-size: 8px; }
+.macro-legend { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
+.legend-row { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 6px; font-size: 11px; }
+.legend-row b { font-size: 11px; }
+.legend-row small { grid-column: 2 / 4; color: var(--muted); font-size: 10px; }
+.legend-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.dot-protein { background: var(--brand); }
+.dot-fat { background: var(--accent); }
+.dot-carb { background: #2563eb; }
+.line-chart { display: block; width: 100%; height: auto; }
+.chart-grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 4; }
+.chart-axis { fill: var(--muted); font-size: 8.5px; }
+.chart-area { fill: rgba(15, 118, 110, 0.10); }
+.chart-line { fill: none; stroke: var(--brand); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.chart-dot { fill: var(--surface); stroke: var(--brand); stroke-width: 2; }
+.chart-value { fill: var(--ink); font-size: 9px; font-weight: 600; }
+@media (max-width: 900px) {
+  .viz-grid { grid-template-columns: 1fr; }
+}
