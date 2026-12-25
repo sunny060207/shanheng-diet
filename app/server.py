@@ -589,7 +589,14 @@ class Handler(BaseHTTPRequestHandler):
 
 def create_server(port=0, db_path=None, public=False, host="127.0.0.1"):
     path = Path(db_path) if db_path else Path(ROOT) / "数据" / "records.db"
-    ai_qa.CONFIG_PATH = str(Path(path).with_name("ai_config.json"))
+    if public:
+        ai_qa.CONFIG_PATH = str(Path(path).with_name("ai_config.json"))
+    elif os.name == "nt" and os.environ.get("LOCALAPPDATA"):
+        cfg_dir = Path(os.environ["LOCALAPPDATA"]) / "ElderDietPlanner"
+        cfg_dir.mkdir(parents=True, exist_ok=True)
+        ai_qa.CONFIG_PATH = str(cfg_dir / "ai_config.json")
+    else:
+        ai_qa.CONFIG_PATH = str(Path(path).with_name("ai_config.json"))
     store = PlanStore(path)
     audit = AuditLog(path)
     auth = AuthStore(Path(path).with_name("auth.db"))
