@@ -924,8 +924,9 @@
         $("aiKey").disabled = true;
         $("aiModel").disabled = true;
         $("aiKeySave").disabled = true;
-        $("aiConfigHint").textContent =
-          "公网演示环境不允许在页面中保存 API Key；如需 AI 回答，请由管理员配置 DEEPSEEK_API_KEY 环境变量。";
+        $("aiConfigHint").textContent = data.configured
+          ? "公网演示版已由管理员配置 DeepSeek API Key，本页不可修改。"
+          : "公网演示环境不允许在页面中保存 API Key；如需 AI 回答，请由管理员配置 DEEPSEEK_API_KEY 环境变量。";
       }
     } catch (error) {
       $("aiStatus").textContent = "读取配置失败：" + error.message;
