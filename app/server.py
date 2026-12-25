@@ -476,7 +476,11 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(question, str) or not question.strip():
             self._json(400, {"ok": False, "error": "请输入问题"})
             return
-        result = ai_qa.ask(question)
+        mode = payload.get("mode", "kb")
+        if mode not in ("kb", "web"):
+            self._json(400, {"ok": False, "error": "问答模式不正确"})
+            return
+        result = ai_qa.ask(question, mode=mode)
         self._json(200 if result.get("ok") else 502, result)
 
     def _ai_config(self, payload):

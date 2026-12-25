@@ -888,6 +888,7 @@
 
   /* ================= AI 问答 ================= */
   let aiBusy = false;
+  let aiMode = "web";
   const aiAddMessage = (role, text, sources) => {
     const wrap = document.createElement("div");
     wrap.className = "ai-msg " + role;
@@ -898,8 +899,18 @@
     if (Array.isArray(sources) && sources.length) {
       const src = document.createElement("div");
       src.className = "ai-sources";
-      src.textContent = "参考：" + sources.map((s, i) =>
-        `[${i + 1}] ${s.title}`).join("　");
+      src.appendChild(document.createTextNode("参考："));
+      sources.forEach((s, i) => {
+        const item = document.createElement(s.url ? "a" : "span");
+        item.textContent = `[${i + 1}] ${s.title || s.url}`;
+        if (s.url) {
+          item.href = s.url;
+          item.target = "_blank";
+          item.rel = "noopener noreferrer";
+        }
+        src.appendChild(item);
+        src.appendChild(document.createTextNode("　"));
+      });
       wrap.appendChild(src);
     }
     $("aiMessages").appendChild(wrap);
@@ -911,7 +922,7 @@
       const data = await requestJson("/api/ai/status");
       const statusEl = $("aiStatus");
       if (data.configured) {
-        statusEl.textContent = `已配置 DeepSeek（${data.model}）`;
+        statusEl.textContent = `已配置 DeepSeek（联网 ${data.web_model || "deepseek-flash"} / 知识库 ${data.model}）`;
         statusEl.className = "ai-status ok";
       } else {
         statusEl.textContent = data.savable
@@ -942,7 +953,7 @@
     aiAddMessage("user", text);
     const pending = aiAddMessage("assistant", "正在检索知识库并生成回答…");
     try {
-      const data = await postJson("/api/ai/chat", { question: text });
+      const data = await postJson("/api/ai/chat", { question: text, mode: aiMode });
       pending.remove();
       aiAddMessage("assistant", data.answer || "没有生成回答", data.sources || []);
     } catch (error) {
@@ -963,6 +974,17 @@
   $("aiQuick").addEventListener("click", (event) => {
     const button = event.target.closest("button");
     if (button) askAi(button.textContent);
+  });
+  $("aiMode").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-ai-mode]");
+    if (!button) return;
+    aiMode = button.dataset.aiMode === "kb" ? "kb" : "web";
+    $("aiMode").querySelectorAll("button").forEach((item) => {
+      item.classList.toggle("active", item === button);
+    });
+    $("aiInput").placeholder = aiMode === "web"
+      ? "例如：高血压每天盐摄入建议是多少？"
+      : "例如：血钾 5.2，能不能吃菠菜？";
   });
   $("aiKeySave").addEventListener("click", async () => {
     const msg = $("aiConfigMsg");

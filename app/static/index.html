@@ -318,11 +318,15 @@
           <div class="ai-layout">
             <div class="card-panel ai-chat-panel">
               <div class="ai-chat-head">
-                <span class="tag tag-ok">RAG</span>
+                <span class="tag tag-ok">AI</span>
                 <span id="aiStatus" class="ai-status">检查配置…</span>
+                <div class="ai-mode" id="aiMode">
+                  <button type="button" class="chip-btn active" data-ai-mode="web">联网搜索</button>
+                  <button type="button" class="chip-btn" data-ai-mode="kb">知识库</button>
+                </div>
               </div>
               <div id="aiMessages" class="ai-messages" aria-live="polite">
-                <div class="ai-msg assistant"><div class="ai-bubble">你好，我可以回答食材营养、菜品配方、营养目标规则和药物—饮食注意事项。也可以先点下面的常见问题。</div></div>
+                <div class="ai-msg assistant"><div class="ai-bubble">你好，我可以回答食材营养、菜品配方、营养目标规则和药物—饮食注意事项。上方可切换「联网搜索」和「知识库」两种模式；联网搜索会实时查询网页并给出来源链接。</div></div>
               </div>
               <div class="ai-quick" id="aiQuick">
                 <button type="button" class="chip-btn">血钾高能不能吃香蕉？</button>
@@ -334,7 +338,7 @@
                 <textarea id="aiInput" rows="2" maxlength="1000" placeholder="例如：血钾 5.2，能不能吃菠菜？"></textarea>
                 <button id="aiAskBtn" class="btn btn-primary" type="button">发送</button>
               </div>
-              <p class="hint">回答仅用于营养参考和课程演示，不替代医生或营养师；请勿根据回答自行调整药物剂量。</p>
+              <p class="hint">联网搜索由 DeepSeek 服务端执行，会显示来源链接；知识库模式只查本地食材/规则表。回答仅用于营养参考和课程演示，不替代医生或营养师。</p>
             </div>
             <aside class="card-panel ai-side">
               <h3>AI 配置</h3>

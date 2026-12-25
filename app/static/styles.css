@@ -1791,3 +1791,7 @@ th.num {
 @media (max-width: 900px) {
   .ai-layout { grid-template-columns: 1fr; }
 }
+.ai-mode { display: flex; gap: 6px; margin-left: auto; }
+.ai-mode .chip-btn { font-size: 11px; padding: 4px 9px; }
+.ai-sources a { color: var(--brand); text-decoration: none; }
+.ai-sources a:hover { text-decoration: underline; }

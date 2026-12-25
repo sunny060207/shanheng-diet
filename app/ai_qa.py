@@ -18,6 +18,7 @@ except ImportError:
     import engine
 
 DEFAULT_MODEL = "deepseek-chat"
+WEB_MODEL = "deepseek-flash"
 DEFAULT_BASE_URL = "https://api.deepseek.com"
 CONFIG_PATH = None
 _INDEX = None
@@ -28,7 +29,8 @@ def _config_file():
 
 
 def load_config():
-    cfg = {"api_key": "", "model": DEFAULT_MODEL, "base_url": DEFAULT_BASE_URL}
+    cfg = {"api_key": "", "model": DEFAULT_MODEL, "web_model": WEB_MODEL,
+           "base_url": DEFAULT_BASE_URL}
     path = _config_file()
     if path and os.path.exists(path):
         try:
@@ -37,6 +39,7 @@ def load_config():
             if isinstance(raw, dict):
                 cfg["api_key"] = str(raw.get("api_key") or "")
                 cfg["model"] = str(raw.get("model") or DEFAULT_MODEL)
+                cfg["web_model"] = str(raw.get("web_model") or WEB_MODEL)
                 cfg["base_url"] = str(raw.get("base_url") or DEFAULT_BASE_URL)
         except Exception:
             pass
@@ -44,6 +47,8 @@ def load_config():
     if env_key:
         cfg["api_key"] = env_key
     cfg["model"] = os.environ.get("DEEPSEEK_MODEL") or cfg["model"] or DEFAULT_MODEL
+    cfg["web_model"] = (os.environ.get("DEEPSEEK_WEB_MODEL")
+                        or cfg["web_model"] or WEB_MODEL)
     cfg["base_url"] = os.environ.get("DEEPSEEK_BASE_URL") or cfg["base_url"] or DEFAULT_BASE_URL
     return cfg
 
@@ -51,7 +56,7 @@ def load_config():
 def status():
     cfg = load_config()
     return {"configured": bool(cfg["api_key"]), "model": cfg["model"],
-            "base_url": cfg["base_url"]}
+            "web_model": cfg["web_model"], "base_url": cfg["base_url"]}
 
 
 def save_config(api_key, model=""):
@@ -64,7 +69,8 @@ def save_config(api_key, model=""):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as handle:
         json.dump({"api_key": cfg["api_key"], "model": cfg["model"],
-                   "base_url": cfg["base_url"]}, handle, ensure_ascii=False, indent=2)
+                   "web_model": cfg["web_model"], "base_url": cfg["base_url"]},
+                  handle, ensure_ascii=False, indent=2)
 
 
 # ---------- 知识库 ----------
@@ -241,33 +247,85 @@ def _snippet(text, limit=120):
     return text if len(text) <= limit else text[:limit] + "…"
 
 
-def _chat_completion(cfg, messages):
+def _post_chat(cfg, payload, timeout=45):
     url = cfg["base_url"].rstrip("/") + "/chat/completions"
-    payload = {
-        "model": cfg["model"],
-        "messages": messages,
-        "temperature": 0.2,
-        "max_tokens": 700,
-        "stream": False,
-    }
     request = urllib.request.Request(
         url, data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
         headers={"Content-Type": "application/json",
                  "Authorization": "Bearer " + cfg["api_key"]},
         method="POST",
     )
-    with urllib.request.urlopen(request, timeout=45) as resp:
+    with urllib.request.urlopen(request, timeout=timeout) as resp:
         raw = resp.read().decode("utf-8")
-    data = json.loads(raw)
+    return json.loads(raw)
+
+
+def _chat_completion(cfg, messages):
+    data = _post_chat(cfg, {
+        "model": cfg["model"],
+        "messages": messages,
+        "temperature": 0.2,
+        "max_tokens": 700,
+        "stream": False,
+    })
     return data["choices"][0]["message"]["content"].strip()
 
 
-def ask(question):
+def _web_answer(cfg, question):
+    """调用 DeepSeek 服务端联网搜索工具，返回（回答, 来源链接）。"""
+    data = _post_chat(cfg, {
+        "model": cfg["web_model"],
+        "thinking": {"type": "disabled"},
+        "messages": [
+            {"role": "system", "content": (
+                "你是“膳衡·老年慢病膳食安排”系统的饮食问答助手。请使用联网搜索核实问题，"
+                "优先政府、医院、营养学会、临床指南与学术来源，避免营销和不明来源。"
+                "回答用中文，简洁分点（不超过 6 点、约 250 字）；不要做疾病诊断，"
+                "不要给药物剂量调整建议；涉及具体菜品克数或本系统方案数值时说明以系统生成结果为准。"
+                "回答末尾加一句“以上为营养参考，不替代医生或营养师。”"
+            )},
+            {"role": "user", "content": question},
+        ],
+        "tools": [{"type": "deepseek_web_search"}],
+        "temperature": 0.2,
+        "max_tokens": 800,
+        "stream": False,
+    }, timeout=60)
+    message = data["choices"][0]["message"]
+    answer = (message.get("content") or "").strip()
+    sources = []
+    seen = set()
+
+    def add_source(url, title="", snippet=""):
+        url = str(url or "").strip()
+        if not url:
+            return
+        clean = url.split("#", 1)[0]
+        if clean in seen:
+            return
+        seen.add(clean)
+        sources.append({"id": "web:" + clean, "title": title or clean,
+                        "text": snippet or "", "url": clean})
+
+    for ann in message.get("annotations") or []:
+        if ann.get("type") == "url_citation":
+            citation = ann.get("url_citation") or {}
+            add_source(citation.get("url"), citation.get("title"))
+    if not sources:
+        for step in message.get("server_tool_calls") or []:
+            for call in step.get("calls") or []:
+                for src in call.get("sources") or []:
+                    add_source(src.get("url"), src.get("title"), src.get("snippet"))
+    return answer, sources
+
+
+def ask(question, mode="kb"):
     question = str(question or "").strip()
     if not question:
         return {"ok": False, "error": "请输入问题"}
     if len(question) > 1000:
         return {"ok": False, "error": "问题太长，请控制在 1000 字以内"}
+    mode = "web" if str(mode or "").lower() == "web" else "kb"
     hits = _get_index().search(question, top_k=4)
     sources = [{
         "id": d["id"], "title": d["title"], "text": _snippet(d["text"], 160),
@@ -282,7 +340,26 @@ def ask(question):
             answer = ("尚未配置 DeepSeek API Key，本地知识库中也没有找到直接相关的资料。"
                       "请在右侧填写 DeepSeek API Key，或换一个更具体的问题。")
         return {"ok": True, "configured": False, "answer": answer,
-                "sources": sources, "model": ""}
+                "sources": sources, "model": "", "mode": "kb"}
+
+    if mode == "web":
+        try:
+            answer, web_sources = _web_answer(cfg, question)
+        except urllib.error.HTTPError as exc:
+            detail = ""
+            try:
+                detail = exc.read().decode("utf-8", "ignore")[:200]
+            except Exception:
+                pass
+            return {"ok": False, "mode": "web",
+                    "error": f"DeepSeek 联网搜索返回 {exc.code}："
+                             f"{detail or '请检查 Key、模型名或联网工具权限'}",
+                    "sources": []}
+        except Exception as exc:
+            return {"ok": False, "mode": "web",
+                    "error": f"联网搜索暂时不可用：{str(exc)[:120]}", "sources": []}
+        return {"ok": True, "configured": True, "answer": answer,
+                "sources": web_sources, "model": cfg["web_model"], "mode": "web"}
 
     context = "\n\n".join(f"[{i + 1}] {d['title']}\n{d['text']}"
                           for i, d in enumerate(hits)) or "（未检索到资料）"
@@ -303,10 +380,11 @@ def ask(question):
             detail = exc.read().decode("utf-8", "ignore")[:200]
         except Exception:
             pass
-        return {"ok": False, "error": f"DeepSeek 接口返回 {exc.code}：{detail or '请检查 API Key 和模型名'}",
+        return {"ok": False, "mode": "kb",
+                "error": f"DeepSeek 接口返回 {exc.code}：{detail or '请检查 API Key 和模型名'}",
                 "sources": sources}
     except Exception as exc:
-        return {"ok": False, "error": f"AI 接口暂时不可用：{str(exc)[:120]}",
-                "sources": sources}
+        return {"ok": False, "mode": "kb",
+                "error": f"AI 接口暂时不可用：{str(exc)[:120]}", "sources": sources}
     return {"ok": True, "configured": True, "answer": answer,
-            "sources": sources, "model": cfg["model"]}
+            "sources": sources, "model": cfg["model"], "mode": "kb"}
